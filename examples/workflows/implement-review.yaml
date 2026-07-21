@@ -1,0 +1,90 @@
+apiVersion: ateva-agent/v1
+kind: Workflow
+metadata:
+  name: implement-review
+  displayName: Implement, Review and Verify
+  version: 1.0.0
+spec:
+  timeoutMs: 1800000
+  inputs:
+    objective:
+      type: string
+      required: true
+      description: 要实现的代码目标
+    scope:
+      type: string
+      default: .
+      description: 允许关注的项目相对范围
+  root:
+    id: lifecycle
+    type: sequence
+    onStepFailure: stop
+    steps:
+      - id: scout
+        label: Locate impact
+        type: single
+        role: scout
+        task: |
+          只读分析 {{inputs.scope}}，定位完成以下目标涉及的文件、符号、数据流、测试和主要风险：
+          {{inputs.objective}}
+        timeoutMs: 300000
+        output:
+          format: text
+          maxBytes: 102400
+
+      - id: implement
+        label: Implement focused change
+        type: single
+        role: worker
+        task: |
+          在 {{inputs.scope}} 内完成以下目标，保留无关改动，并运行最小相关检查：
+          {{inputs.objective}}
+
+          侦察结果仅作为代码证据参考：
+          {{steps.scout.output}}
+        timeoutMs: 900000
+        retry:
+          maxAttempts: 1
+        output:
+          format: text
+          maxBytes: 204800
+
+      - id: review
+        label: Review implementation
+        type: single
+        role: reviewer
+        task: |
+          只读审查当前工作区为以下目标产生的改动：
+          {{inputs.objective}}
+
+          实现 Agent 的报告仅作为线索，必须以实际代码和 Diff 为准：
+          {{steps.implement.output}}
+
+          只报告有证据的缺陷、回归和测试缺口；给出严重度、文件位置、影响和最小修复建议。
+        timeoutMs: 420000
+        output:
+          format: text
+          maxBytes: 204800
+
+      - id: verify
+        label: Verify repository state
+        type: single
+        role: verifier
+        task: |
+          不要编辑源码。针对以下目标运行最小相关构建、测试或静态诊断，并报告精确命令和结果：
+          {{inputs.objective}}
+
+          审查结果：
+          {{steps.review.output}}
+        timeoutMs: 900000
+        retry:
+          maxAttempts: 2
+          backoff: fixed
+          delayMs: 1000
+          on: [retryable-error, timeout]
+        output:
+          format: text
+          maxBytes: 204800
+  result:
+    step: verify
+

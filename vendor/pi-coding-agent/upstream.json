@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 2,
+  "package": "@earendil-works/pi-coding-agent",
+  "repository": "https://github.com/earendil-works/pi.git",
+  "packagePath": "packages/coding-agent",
+  "baselineVersion": "0.80.10",
+  "baselineCommit": "8dc78834cde4e329284cf505f9e3f99763df5529",
+  "baselineIntegrity": "sha512-aL4apbupCHiVLSXASXvRzH4Q2vmtfrDa+0s909CJuVu/GgGylbDzr7oyF1mPmip5E+VxYYxKWmph4hV04wUcQg==",
+  "patchRevision": 3,
+  "patchFile": "ateva.patch",
+  "modifiedFiles": [
+    "dist/cli/args.d.ts",
+    "dist/cli/args.js",
+    "dist/config.d.ts",
+    "dist/config.js",
+    "dist/core/agent-session.js",
+    "dist/core/auth-guidance.js",
+    "dist/core/model-resolver.js",
+    "dist/core/model-runtime.js",
+    "dist/core/project-trust.js",
+    "dist/core/provider-attribution.js",
+    "dist/core/provider-composer.js",
+    "dist/core/session-manager.js",
+    "dist/core/slash-commands.js",
+    "dist/core/system-prompt.js",
+    "dist/main.js",
+    "dist/modes/interactive/components/extension-editor.js",
+    "dist/modes/interactive/components/first-time-setup.js",
+    "dist/modes/interactive/components/model-selector.js",
+    "dist/modes/interactive/components/oauth-selector.js",
+    "dist/modes/interactive/components/tool-execution.js",
+    "dist/modes/interactive/components/user-message.js",
+    "dist/modes/interactive/interactive-mode.js"
+  ],
+  "companionDependencies": {
+    "@earendil-works/pi-agent-core": "^0.80.10",
+    "@earendil-works/pi-ai": "^0.80.10",
+    "@earendil-works/pi-tui": "^0.80.10"
+  },
+  "patchSha256": "81af1c5b5fe3eef4f6a79d8852ae3fb2cea9da33f752e82e4c66f9f3df0eea5d"
+}

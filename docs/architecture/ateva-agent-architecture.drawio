@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="drawio" version="30.0.4">
+  <diagram id="ateva-agent-architecture" name="ATEVA Agent 企业 Agent 总体架构">
+    <mxGraphModel dx="1900" dy="1300" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2000" pageHeight="1400" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="ATEVA Agent 企业编码智能体平台（基于 Pi Agent SDK）" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=24;fontStyle=1;fontColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="40" y="10" width="1840" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="同一控制平面服务 Web、VS Code、CLI 与 CI；每个任务和子代理在独立受控执行环境中运行" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=13;fontColor=#4b5563;" vertex="1" parent="1">
+          <mxGeometry x="220" y="55" width="1480" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="lane_access" value="接入层" style="swimlane;startSize=30;horizontal=1;container=1;collapsible=0;recursiveResize=0;pointerEvents=0;rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;swimlaneFillColor=#ffffff;strokeColor=#9ca3af;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="100" width="1840" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="vscode" value="VS Code 插件&#xa;上下文选择 / Diff / 审批" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="lane_access">
+          <mxGeometry x="80" y="50" width="300" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="webui" value="企业 WebUI&#xa;任务 / 会话 / 子代理看板" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="lane_access">
+          <mxGeometry x="500" y="50" width="300" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="cli_ci" value="CLI / CI Review Bot&#xa;GitLab · Gerrit · Jenkins" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="lane_access">
+          <mxGeometry x="920" y="50" width="300" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="admin" value="管理员控制台&#xa;模型 / Agent / 策略 / 审计" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="lane_access">
+          <mxGeometry x="1340" y="50" width="300" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="lane_control" value="企业控制平面（企业自有 IP 核心）" style="swimlane;startSize=30;horizontal=1;container=1;collapsible=0;recursiveResize=0;pointerEvents=0;rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;swimlaneFillColor=#ffffff;strokeColor=#9673a6;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="300" width="1840" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="gateway" value="Agent Gateway&#xa;REST / WebSocket / SSE&#xa;统一事件协议" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;" vertex="1" parent="lane_control">
+          <mxGeometry x="40" y="55" width="290" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="identity" value="身份与租户&#xa;OIDC / LDAP / RBAC&#xa;仓库与知识 ACL" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;" vertex="1" parent="lane_control">
+          <mxGeometry x="390" y="55" width="290" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="orchestrator" value="任务与 Subagent 编排器&#xa;角色 / 并发 / 预算 / 超时&#xa;Plan → Execute → Review" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=13;" vertex="1" parent="lane_control">
+          <mxGeometry x="740" y="55" width="330" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="policy" value="策略与人工审批&#xa;工具白名单 / 数据分级&#xa;外发、写入、提交均设闸门" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=13;" vertex="1" parent="lane_control">
+          <mxGeometry x="1130" y="55" width="300" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="audit" value="审计与可观测性&#xa;会话 / Tool / Model / Diff&#xa;追踪、指标、留存策略" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;" vertex="1" parent="lane_control">
+          <mxGeometry x="1490" y="55" width="300" height="105" as="geometry" />
+        </mxCell>
+
+        <mxCell id="lane_runtime" value="Agent Runtime（Pi 作为可替换引擎）" style="swimlane;startSize=30;horizontal=1;container=1;collapsible=0;recursiveResize=0;pointerEvents=0;rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;swimlaneFillColor=#ffffff;strokeColor=#6c8ebf;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="540" width="1840" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="pi_runtime" value="Pi AgentSession 池&#xa;SDK 直嵌 / RPC 隔离&#xa;流式事件、会话、压缩" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=13;" vertex="1" parent="lane_runtime">
+          <mxGeometry x="90" y="55" width="340" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="profiles" value="企业 Agent 与 Skills&#xa;日常事务 · 编码 · 测试&#xa;MISRA · Safety · Security Review" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="lane_runtime">
+          <mxGeometry x="520" y="55" width="360" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="context" value="受控上下文&#xa;projectRules allowlist / contextRefs&#xa;按需文件工具（本阶段无 RAG）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="lane_runtime">
+          <mxGeometry x="970" y="55" width="360" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="session" value="企业会话与任务存储&#xa;元数据 / JSONL 归档 / 产物&#xa;加密、ACL、版本与保留期" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="lane_runtime">
+          <mxGeometry x="1430" y="45" width="320" height="125" as="geometry" />
+        </mxCell>
+
+        <mxCell id="lane_execution" value="受控执行与企业工具层（默认无外网；每任务独立工作树 / 容器 / 微虚机）" style="swimlane;startSize=30;horizontal=1;container=1;collapsible=0;recursiveResize=0;pointerEvents=0;rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;swimlaneFillColor=#ffffff;strokeColor=#d6b656;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="780" width="1840" height="230" as="geometry" />
+        </mxCell>
+        <mxCell id="sandbox" value="Sandbox Pool&#xa;文件 / Shell / Git&#xa;网络、CPU、内存、时限配额" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontStyle=1;fontSize=13;" vertex="1" parent="lane_execution">
+          <mxGeometry x="30" y="65" width="300" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="devtools" value="代码工程工具&#xa;编译 / 单测 / 覆盖率&#xa;clang-tidy · cppcheck · 商用静态分析" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;" vertex="1" parent="lane_execution">
+          <mxGeometry x="370" y="65" width="330" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="autotools" value="汽车嵌入式适配器&#xa;C/C++ · AUTOSAR · ARXML · DBC&#xa;CAN / UDS · RTOS · Yocto · 专有编译器" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;" vertex="1" parent="lane_execution">
+          <mxGeometry x="740" y="65" width="360" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="connectors" value="事务与研发连接器&#xa;邮件 / 日历 / OA / Wiki&#xa;GitLab · Gerrit · Jenkins · DOORS · Polarion" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;" vertex="1" parent="lane_execution">
+          <mxGeometry x="1140" y="65" width="350" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="knowledge" value="ACL 感知知识库&#xa;代码 / 规范 / 需求 / 缺陷&#xa;向量 + 关键词 + 结构化索引" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="lane_execution">
+          <mxGeometry x="1530" y="55" width="280" height="135" as="geometry" />
+        </mxCell>
+
+        <mxCell id="lane_model" value="本地模型、数据与密钥基础设施" style="swimlane;startSize=30;horizontal=1;container=1;collapsible=0;recursiveResize=0;pointerEvents=0;rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;swimlaneFillColor=#ffffff;strokeColor=#82b366;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1050" width="1840" height="210" as="geometry" />
+        </mxCell>
+        <mxCell id="model_gateway" value="企业 Model Gateway&#xa;路由 / 配额 / DLP / 缓存&#xa;OpenAI-compatible API" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;fontSize=13;" vertex="1" parent="lane_model">
+          <mxGeometry x="100" y="55" width="350" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="llm_pool" value="本地 LLM 推理池&#xa;代码模型 / 通用模型 / 小模型&#xa;vLLM 等集群化部署" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="lane_model">
+          <mxGeometry x="540" y="55" width="350" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="retrieval_models" value="Embedding / Reranker&#xa;代码、文档与多语言检索&#xa;离线评测后版本化发布" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="lane_model">
+          <mxGeometry x="980" y="55" width="350" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="vault" value="Vault / KMS / 制品库&#xa;短期凭据 · 签名镜像 · SBOM&#xa;内部 Pi 包与模型白名单" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;" vertex="1" parent="lane_model">
+          <mxGeometry x="1420" y="45" width="350" height="130" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_vscode_gateway" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6c8ebf;exitX=0.5;exitY=1;entryX=0.15;entryY=0;" edge="1" parent="1" source="vscode" target="gateway">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_web_gateway" value="HTTPS" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6c8ebf;exitX=0.5;exitY=1;entryX=0.4;entryY=0;" edge="1" parent="1" source="webui" target="gateway">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_cli_gateway" value="API" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6c8ebf;exitX=0.5;exitY=1;entryX=0.7;entryY=0;" edge="1" parent="1" source="cli_ci" target="gateway">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_admin_gateway" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6c8ebf;exitX=0.5;exitY=1;entryX=0.9;entryY=0;" edge="1" parent="1" source="admin" target="gateway">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_gateway_identity" value="认证 / 授权" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#9673a6;exitX=1;exitY=0.35;entryX=0;entryY=0.35;" edge="1" parent="1" source="gateway" target="identity">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_identity_orch" value="用户与 ACL 上下文" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#9673a6;exitX=1;exitY=0.65;entryX=0;entryY=0.35;" edge="1" parent="1" source="identity" target="orchestrator">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_gateway_orch" value="任务 / 流式事件" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d79b00;exitX=1;exitY=0.75;entryX=0;entryY=0.75;" edge="1" parent="1" source="gateway" target="orchestrator">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="550" y="475" />
+              <mxPoint x="550" y="485" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_policy_orch" value="准入 / 审批" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#b85450;dashed=1;endArrow=block;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="policy" target="orchestrator">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_orch_audit" value="事件" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#9673a6;dashed=1;exitX=1;exitY=0.25;entryX=0;entryY=0.25;" edge="1" parent="1" source="orchestrator" target="audit">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1510" y="385" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_orch_runtime" value="创建 / 取消 / 调度" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6c8ebf;strokeWidth=2;exitX=0.45;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="orchestrator" target="pi_runtime">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="760" y="520" />
+              <mxPoint x="300" y="520" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_runtime_profiles" value="角色 / Skills" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;exitX=1;exitY=0.3;entryX=0;entryY=0.3;" edge="1" parent="1" source="pi_runtime" target="profiles">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_runtime_context" value="检索上下文" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;exitX=1;exitY=0.65;entryX=0;entryY=0.35;" edge="1" parent="1" source="pi_runtime" target="context">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="950" y="700" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_runtime_session" value="持久化" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;exitX=1;exitY=0.8;entryX=0;entryY=0.6;" edge="1" parent="1" source="pi_runtime" target="session">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1390" y="720" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_context_knowledge" value="混合检索" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;exitX=0.75;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="context" target="knowledge">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1350" y="760" />
+              <mxPoint x="1710" y="760" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_runtime_sandbox" value="受控 Tool Call" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#b85450;strokeWidth=2;exitX=0.25;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="pi_runtime" target="sandbox">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_runtime_connectors" value="业务 Tool Call" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d79b00;exitX=0.75;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="pi_runtime" target="connectors">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="740" y="760" />
+              <mxPoint x="1350" y="760" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_sandbox_devtools" value="执行" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d6b656;exitX=1;exitY=0.35;entryX=0;entryY=0.35;" edge="1" parent="1" source="sandbox" target="devtools">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_dev_auto" value="适配" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d6b656;exitX=1;exitY=0.65;entryX=0;entryY=0.65;" edge="1" parent="1" source="devtools" target="autotools">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_runtime_model" value="推理请求" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d79b00;strokeWidth=2;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="pi_runtime" target="model_gateway">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="300" y="1030" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_model_llm" value="路由" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;exitX=1;exitY=0.35;entryX=0;entryY=0.35;" edge="1" parent="1" source="model_gateway" target="llm_pool">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_retrieval_knowledge" value="索引 / 重排" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;dashed=1;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="retrieval_models" target="knowledge">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1200" y="1030" />
+              <mxPoint x="1710" y="1030" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_vault_policy" value="短期凭据 / 签名策略" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#9673a6;dashed=1;exitX=0.5;exitY=0;entryX=0.8;entryY=1;" edge="1" parent="1" source="vault" target="policy">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1820" y="1030" />
+              <mxPoint x="1820" y="520" />
+              <mxPoint x="1410" y="520" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

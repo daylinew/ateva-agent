@@ -1,0 +1,10 @@
+{
+  "name": "ateva-agent-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "piConfig": {
+    "name": "ateva-agent",
+    "configDir": ".ateva-agent",
+    "modelsJsonOnly": true
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "name": "ateva-agent",
+  "version": "0.1.0",
+  "description": "ATEVA Agent - enterprise coding agent for automotive software teams",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "piConfig": {
+    "name": "ateva-agent",
+    "configDir": ".ateva-agent",
+    "modelsJsonOnly": true
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "docs",
+    "examples",
+    "pi-runtime",
+    "vendor",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "scripts/install.ps1",
+    "scripts/install.sh",
+    "scripts/soak-test.mjs",
+    "scripts/tty-smoke.mjs"
+  ],
+  "bin": {
+    "ateva-agent": "dist/cli/index.js"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-pi-assets.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "npm run pi:verify && npm run typecheck && npm run test && npm run build",
+    "pi:verify": "node scripts/check-pi-fork.mjs",
+    "pi:sync": "node scripts/sync-pi-fork.mjs",
+    "pi:update": "node scripts/sync-pi-fork.mjs --align-companions --apply",
+    "pi:patch": "node scripts/generate-pi-fork-patch.mjs",
+    "start": "node --enable-source-maps dist/cli/index.js",
+    "dev": "node --enable-source-maps dist/cli/index.js",
+    "test:soak": "node scripts/soak-test.mjs",
+    "install:local": "powershell -ExecutionPolicy Bypass -File scripts/install.ps1",
+    "test:tty": "node scripts/tty-smoke.mjs"
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "1.2.1",
+    "@earendil-works/pi-agent-core": "0.80.10",
+    "@earendil-works/pi-ai": "0.80.10",
+    "@earendil-works/pi-coding-agent": "file:vendor/pi-coding-agent",
+    "@earendil-works/pi-tui": "0.80.10",
+    "@modelcontextprotocol/sdk": "1.29.0",
+    "typebox": "1.1.38",
+    "vscode-jsonrpc": "9.0.1",
+    "vscode-languageserver-protocol": "3.18.2",
+    "yaml": "2.9.0",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "24.12.4",
+    "typescript": "5.9.3",
+    "vitest": "4.1.9"
+  }
+}

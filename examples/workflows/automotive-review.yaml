@@ -1,0 +1,72 @@
+apiVersion: ateva-agent/v1
+kind: Workflow
+metadata:
+  name: automotive-review
+  displayName: Automotive Dual-perspective Review
+  version: 1.0.0
+spec:
+  timeoutMs: 1200000
+  inputs:
+    scope:
+      type: string
+      default: src
+      description: 要审查的项目相对范围
+    focus:
+      type: string
+      default: 当前工作区改动
+      description: 审查目标或变更说明
+  root:
+    id: review-lifecycle
+    type: sequence
+    onStepFailure: stop
+    steps:
+      - id: discovery
+        type: single
+        role: scout
+        task: |
+          只读定位 {{inputs.scope}} 中与“{{inputs.focus}}”相关的文件、符号、调用关系、测试与硬件/协议边界。
+        timeoutMs: 300000
+
+      - id: review-fanout
+        type: parallel
+        concurrency: 2
+        onStepFailure: wait-all
+        steps:
+          - id: general-review
+            type: single
+            role: reviewer
+            task: |
+              只读审查 {{inputs.scope}} 中与“{{inputs.focus}}”相关的正确性、回归、可维护性和测试缺口。
+              以下侦察结果仅作为线索，结论必须回到实际代码验证：
+              {{steps.discovery.output}}
+            timeoutMs: 420000
+
+          - id: automotive-review
+            type: single
+            role: automotive-reviewer
+            task: |
+              只读审查 {{inputs.scope}} 中与“{{inputs.focus}}”相关的嵌入式汽车软件风险。
+              重点检查 C/C++ 未定义行为、整数转换、内存/并发、ISR/RTOS 约束、AUTOSAR 一致性、CAN/UDS 行为以及安全和网络安全影响。
+              不得声称 LLM 输出证明 MISRA 或标准符合性。
+              以下侦察结果仅作为线索：
+              {{steps.discovery.output}}
+            timeoutMs: 480000
+
+      - id: consolidate
+        type: single
+        role: reviewer
+        task: |
+          汇总下面两份独立审查。去重并按严重度排序，只保留能回到实际代码验证的问题；明确哪些事项需要静态分析、编译器、测试或领域工程师确认。
+
+          通用审查：
+          {{steps.general-review.output}}
+
+          汽车专项审查：
+          {{steps.automotive-review.output}}
+        timeoutMs: 420000
+        output:
+          format: text
+          maxBytes: 204800
+  result:
+    step: consolidate
+
