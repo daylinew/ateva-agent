@@ -6,7 +6,7 @@
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
 
-        <mxCell id="title" value="ATEVA Agent 企业编码智能体平台（基于 Pi Agent SDK）" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=24;fontStyle=1;fontColor=#1f2937;" vertex="1" parent="1">
+        <mxCell id="title" value="ATEVA Agent 企业编码智能体平台" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=24;fontStyle=1;fontColor=#1f2937;" vertex="1" parent="1">
           <mxGeometry x="40" y="10" width="1840" height="40" as="geometry" />
         </mxCell>
         <mxCell id="subtitle" value="同一控制平面服务 Web、VS Code、CLI 与 CI；每个任务和子代理在独立受控执行环境中运行" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=13;fontColor=#4b5563;" vertex="1" parent="1">
@@ -48,10 +48,10 @@
           <mxGeometry x="1490" y="55" width="300" height="105" as="geometry" />
         </mxCell>
 
-        <mxCell id="lane_runtime" value="Agent Runtime（Pi 作为可替换引擎）" style="swimlane;startSize=30;horizontal=1;container=1;collapsible=0;recursiveResize=0;pointerEvents=0;rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;swimlaneFillColor=#ffffff;strokeColor=#6c8ebf;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+        <mxCell id="lane_runtime" value="Agent Runtime" style="swimlane;startSize=30;horizontal=1;container=1;collapsible=0;recursiveResize=0;pointerEvents=0;rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;swimlaneFillColor=#ffffff;strokeColor=#6c8ebf;fontStyle=1;fontSize=14;" vertex="1" parent="1">
           <mxGeometry x="40" y="540" width="1840" height="200" as="geometry" />
         </mxCell>
-        <mxCell id="pi_runtime" value="Pi AgentSession 池&#xa;SDK 直嵌 / RPC 隔离&#xa;流式事件、会话、压缩" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=13;" vertex="1" parent="lane_runtime">
+        <mxCell id="runtime_pool" value="ATEVA AgentSession 池&#xa;SDK 直嵌 / RPC 隔离&#xa;流式事件、会话、压缩" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=13;" vertex="1" parent="lane_runtime">
           <mxGeometry x="90" y="55" width="340" height="105" as="geometry" />
         </mxCell>
         <mxCell id="profiles" value="企业 Agent 与 Skills&#xa;日常事务 · 编码 · 测试&#xa;MISRA · Safety · Security Review" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="lane_runtime">
@@ -95,7 +95,7 @@
         <mxCell id="retrieval_models" value="Embedding / Reranker&#xa;代码、文档与多语言检索&#xa;离线评测后版本化发布" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="lane_model">
           <mxGeometry x="980" y="55" width="350" height="110" as="geometry" />
         </mxCell>
-        <mxCell id="vault" value="Vault / KMS / 制品库&#xa;短期凭据 · 签名镜像 · SBOM&#xa;内部 Pi 包与模型白名单" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;" vertex="1" parent="lane_model">
+        <mxCell id="vault" value="Vault / KMS / 制品库&#xa;短期凭据 · 签名镜像 · SBOM&#xa;内部运行时包与模型白名单" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;" vertex="1" parent="lane_model">
           <mxGeometry x="1420" y="45" width="350" height="130" as="geometry" />
         </mxCell>
 
@@ -135,7 +135,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e_orch_runtime" value="创建 / 取消 / 调度" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6c8ebf;strokeWidth=2;exitX=0.45;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="orchestrator" target="pi_runtime">
+        <mxCell id="e_orch_runtime" value="创建 / 取消 / 调度" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6c8ebf;strokeWidth=2;exitX=0.45;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="orchestrator" target="runtime_pool">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="760" y="520" />
@@ -143,17 +143,17 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e_runtime_profiles" value="角色 / Skills" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;exitX=1;exitY=0.3;entryX=0;entryY=0.3;" edge="1" parent="1" source="pi_runtime" target="profiles">
+        <mxCell id="e_runtime_profiles" value="角色 / Skills" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;exitX=1;exitY=0.3;entryX=0;entryY=0.3;" edge="1" parent="1" source="runtime_pool" target="profiles">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_runtime_context" value="检索上下文" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;exitX=1;exitY=0.65;entryX=0;entryY=0.35;" edge="1" parent="1" source="pi_runtime" target="context">
+        <mxCell id="e_runtime_context" value="检索上下文" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;exitX=1;exitY=0.65;entryX=0;entryY=0.35;" edge="1" parent="1" source="runtime_pool" target="context">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="950" y="700" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e_runtime_session" value="持久化" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;exitX=1;exitY=0.8;entryX=0;entryY=0.6;" edge="1" parent="1" source="pi_runtime" target="session">
+        <mxCell id="e_runtime_session" value="持久化" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;exitX=1;exitY=0.8;entryX=0;entryY=0.6;" edge="1" parent="1" source="runtime_pool" target="session">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="1390" y="720" />
@@ -168,10 +168,10 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e_runtime_sandbox" value="受控 Tool Call" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#b85450;strokeWidth=2;exitX=0.25;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="pi_runtime" target="sandbox">
+        <mxCell id="e_runtime_sandbox" value="受控 Tool Call" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#b85450;strokeWidth=2;exitX=0.25;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="runtime_pool" target="sandbox">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_runtime_connectors" value="业务 Tool Call" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d79b00;exitX=0.75;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="pi_runtime" target="connectors">
+        <mxCell id="e_runtime_connectors" value="业务 Tool Call" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d79b00;exitX=0.75;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="runtime_pool" target="connectors">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="740" y="760" />
@@ -185,7 +185,7 @@
         <mxCell id="e_dev_auto" value="适配" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d6b656;exitX=1;exitY=0.65;entryX=0;entryY=0.65;" edge="1" parent="1" source="devtools" target="autotools">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_runtime_model" value="推理请求" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d79b00;strokeWidth=2;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="pi_runtime" target="model_gateway">
+        <mxCell id="e_runtime_model" value="推理请求" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d79b00;strokeWidth=2;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="runtime_pool" target="model_gateway">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="300" y="1030" />

@@ -2,8 +2,6 @@
 
 ATEVA Agent 是面向嵌入式汽车软件团队的企业编码智能体。第一阶段提供本地 CLI、代码理解与修改、构建测试、代码审查、隔离 Subagent，以及可声明的 Workflow。所有用户可见命令、配置目录、事件命名和 Agent 身份均使用 **ATEVA Agent** 品牌。
 
-ATEVA Agent 是基于 Pi 0.80.10 的二次开发。交互 CLI 直接复用 Pi 的 `AgentSessionRuntime`、`InteractiveMode` 和 `pi-tui`；非交互任务使用独立的 Pi `AgentHarness` 内核，提供 durable checkpoint、心跳、watchdog 和循环熔断。仓库内的薄 fork 只负责 ATEVA 品牌替换和产品功能裁剪；Agent Profile、Subagent 与 Workflow 通过 ATEVA Inline Extension 注入，业务编排不写进 fork。
-
 > 当前仓库是第一阶段 MVP。它适合在受控开发环境中试用，不是功能安全工具，也不能替代 MISRA 静态分析器、编译器诊断、测试、评审签字或 ISO 26262 / ASPICE 过程证据。
 
 ## 第一阶段能力
@@ -34,7 +32,7 @@ WebUI 和 VS Code 扩展不在本次交付范围内。按产品决定，本次�
 
 ```text
 ATEVA Agent CLI
-  └─ Pi InteractiveMode / pi-tui
+  └─ ATEVA Interactive TUI
        ├─ ATEVA Inline Extension
        │    ├─ Agent Registry / Agent Profile
        │    ├─ Subagent Orchestrator ── single / parallel / chain
@@ -42,8 +40,8 @@ ATEVA Agent CLI
        │    └─ LSP Client ── diagnostics / definition / references / hover
        └─ ATEVA Runtime Adapter
 ACP Client ── stdio/NDJSON ── ATEVA ACP Adapter ── ATEVA Runtime Adapter
-            ├─ Pi AgentSessionRuntime 0.80.10 ── 交互会话
-            └─ Pi AgentHarness 0.80.10 ── 非交互长任务、检查点与循环保护
+            ├─ ATEVA Interactive Runtime ── 交互会话
+            └─ ATEVA Long-task Harness ── 非交互长任务、检查点与循环保护
                  └─ 企业选择的公网或本地 LLM API
 ```
 
@@ -138,11 +136,11 @@ Remove-Item Env:OPENAI_API_KEY
 | `google` | `GEMINI_API_KEY` |
 | `azure-openai-responses` | `AZURE_OPENAI_API_KEY`，并按企业 Azure 配置补充 endpoint 等变量 |
 
-ATEVA Agent 把数据目录中的 `models.json` 作为严格模型白名单。只有在 `providers.<provider>.models[]` 中定义，或在内置 Provider 的 `providers.<provider>.modelOverrides` 中按模型 ID 明确声明的模型，才会出现在 `/model`、`ateva-agent model list` 和运行时解析中。Pi 内置模型不会因为已设置 API Key 或 Provider 环境变量而自动显示；Provider 只配置 `baseUrl`、`apiKey`、`headers` 或 `compat`，但没有列出 `models` 或 `modelOverrides` 时，该 Provider 不提供任何可选模型。
+ATEVA Agent 把数据目录中的 `models.json` 作为严格模型白名单。只有在 `providers.<provider>.models[]` 中定义，或在内置 Provider 的 `providers.<provider>.modelOverrides` 中按模型 ID 明确声明的模型，才会出现在 `/model`、`ateva-agent model list` 和运行时解析中。未在白名单中声明的内置模型不会因为已设置 API Key 或 Provider 环境变量而自动显示；Provider 只配置 `baseUrl`、`apiKey`、`headers` 或 `compat`，但没有列出 `models` 或 `modelOverrides` 时，该 Provider 不提供任何可选模型。
 
-交互会话已经运行时也可以修改 `models.json`：关闭当前选择器后再次执行 `/model`，Pi `ModelRegistry` 会在同一会话内重新读取文件，不需要重启 CLI。文件缺失或白名单为空时不会回退到 Pi 内置目录，而是返回空列表并提示没有已配置或可用的模型；JSON 无效或不符合 Schema 时同样保持空目录，启动诊断和模型选择器会显示具体解析或字段错误。修正文件后重新打开 `/model` 即可恢复。`ateva-agent model list --all` 遵循相同策略。
+交互会话已经运行时也可以修改 `models.json`：关闭当前选择器后再次执行 `/model`，模型注册表会在同一会话内重新读取文件，不需要重启 CLI。文件缺失或白名单为空时不会回退到内置模型目录，而是返回空列表并提示没有已配置或可用的模型；JSON 无效或不符合 Schema 时同样保持空目录，启动诊断和模型选择器会显示具体解析或字段错误。修正文件后重新打开 `/model` 即可恢复。`ateva-agent model list --all` 遵循相同策略。
 
-下面是符合当前 Pi SDK 0.80.10 `models.json` Schema 的最小本地 OpenAI-compatible provider 示例。`contextWindow` 和 `maxTokens` 应按实际部署的模型能力填写：
+下面是符合当前 `models.json` Schema 的最小本地 OpenAI-compatible provider 示例。`contextWindow` 和 `maxTokens` 应按实际部署的模型能力填写：
 
 ```json
 {
@@ -167,7 +165,7 @@ ATEVA Agent 把数据目录中的 `models.json` 作为严格模型白名单。�
 
 即使本地服务不校验密钥，`apiKey` 也必须保留一个非空占位值，否则该模型不会出现在可用模型选择器中。接入需要鉴权的企业网关时，不要在文件中写真实密钥；建议将其改为 `"apiKey": "$ATEVA_LLM_GATEWAY_KEY"`，并由企业密钥管理系统设置对应环境变量。
 
-如果要使用 Pi 已知 Provider 的模型，也必须显式列出。例如，`modelOverrides` 的键本身就是白名单中的模型 ID；空对象表示沿用 Pi 对该模型的元数据：
+如果要使用内置 Provider 的模型，也必须显式列出。例如，`modelOverrides` 的键本身就是白名单中的模型 ID；空对象表示沿用该模型的内置元数据：
 
 ```json
 {
@@ -181,16 +179,16 @@ ATEVA Agent 把数据目录中的 `models.json` 作为严格模型白名单。�
 }
 ```
 
-仅设置 `ANTHROPIC_API_KEY` 不会让其他 Claude 模型出现。对于不在 Pi 内置目录中的 OpenAI-compatible、DeepSeek 或企业网关模型，应使用前一示例的 `models` 数组逐个声明模型 ID。
+仅设置 `ANTHROPIC_API_KEY` 不会让其他 Claude 模型出现。对于不在内置目录中的 OpenAI-compatible、DeepSeek 或企业网关模型，应使用前一示例的 `models` 数组逐个声明模型 ID。
 
-在会话中打开 Pi 原生模型选择器。直接输入文字会进行模糊搜索，使用方向键移动，按 `Enter` 选择，按 `Esc` 或 `Ctrl+C` 取消；也可以用 `Ctrl+L` 直接打开选择器。如果打开选择器后才修改 `models.json`，先取消并再次执行 `/model` 即可重新加载：
+在会话中打开模型选择器。直接输入文字会进行模糊搜索，使用方向键移动，按 `Enter` 选择，按 `Esc` 或 `Ctrl+C` 取消；也可以用 `Ctrl+L` 直接打开选择器。如果打开选择器后才修改 `models.json`，先取消并再次执行 `/model` 即可重新加载：
 
 ```text
 /model ateva-local
 → qwen2.5-coder-32b-instruct [ateva-local]
 ```
 
-选择成功后会保留当前对话上下文，并同时更新 Pi 交互设置与 ATEVA `config.json` 的默认模型；如果 ATEVA 默认配置保存失败，TUI 会显示警告。若旧 `config.json` 指向了已从白名单移除的模型，启动时会改用当前实际可用模型并修复默认路由，而不会重新启用旧模型。`config.json` 中对应的默认值会更新为：
+选择成功后会保留当前对话上下文，并同时更新交互设置与 ATEVA `config.json` 的默认模型；如果 ATEVA 默认配置保存失败，TUI 会显示警告。若旧 `config.json` 指向了已从白名单移除的模型，启动时会改用当前实际可用模型并修复默认路由，而不会重新启用旧模型。`config.json` 中对应的默认值会更新为：
 
 ```json
 {
@@ -201,7 +199,7 @@ ATEVA Agent 把数据目录中的 `models.json` 作为严格模型白名单。�
 
 `ATEVA_AGENT_API_KEY` 可作为 `chat`、`run`、`agent run`、Workflow 和 Subagent 的进程内临时覆盖；生产环境仍建议使用供应商标准变量或企业密钥代理。避免在共享终端使用命令行明文参数传递密钥，因为命令历史和进程列表可能泄露它。完整建议见[安全指南](docs/security.md)。
 
-### 3. 使用 Pi 风格终端 TUI 持续交互
+### 3. 使用终端 TUI 持续交互
 
 推荐使用显式的 `chat` 命令进入多轮会话：
 
@@ -457,7 +455,7 @@ ateva-agent lsp definition .\src\main.cpp --line 42 --character 17
 
 ## 上下文工具与输出压缩
 
-ATEVA Agent 提供 `ateva_shell`、`ateva_read`、`ateva_grep`、`ateva_find`、`ateva_ls`。默认 `additive` 模式保留 Pi 内置工具并增加 Ateva 工具；`replace` 模式用 Ateva 工具替换对应的 `bash/read/grep/find/ls`；`off` 只使用原工具。
+ATEVA Agent 提供 `ateva_shell`、`ateva_read`、`ateva_grep`、`ateva_find`、`ateva_ls`。默认 `additive` 模式保留内置工具并增加 Ateva 工具；`replace` 模式用 Ateva 工具替换对应的 `bash/read/grep/find/ls`；`off` 只使用原工具。
 
 `ateva_read` 支持 `smart`、`full`、`outline`、`signatures`、`pruned`。读取和搜索工具拒绝解析到当前工作区之外的路径，并对文件大小、遍历目录和返回数量设置上限。
 
@@ -465,7 +463,7 @@ ATEVA Agent 提供 `ateva_shell`、`ateva_read`、`ateva_grep`、`ateva_find`、
 
 由于内置 Bash 已有 50 KiB/2000 行上限，该路径保存的是进入 Ateva 压缩器时的精确结果。使用 `ateva_shell` 时，原始 stdout/stderr 流在底层上限之前直接写入用户级 evidence，再把压缩结果送入模型；因此对大型构建和测试建议使用 `ateva_shell`，或启用 `replace`。Reducer 是内置 TypeScript 实现，不安装、启动或动态调用 Hypa。
 
-所有 Pi 内置工具、ATEVA 上下文工具和 MCP proxy 调用都会先经过统一 ToolPolicyEngine。用户级 `%LOCALAPPDATA%\ATEVA Agent\policy.json` 支持按顺序 first-match 的工具/命令 glob 规则，以及 `allow`、`ask`、`deny` 三种结果：
+所有内置工具、ATEVA 上下文工具和 MCP proxy 调用都会先经过统一 ToolPolicyEngine。用户级 `%LOCALAPPDATA%\ATEVA Agent\policy.json` 支持按顺序 first-match 的工具/命令 glob 规则，以及 `allow`、`ask`、`deny` 三种结果：
 
 ```json
 {
@@ -607,10 +605,6 @@ npm run build
 npm run check
 ```
 
-`vendor/pi-coding-agent` 固定保存基于 Pi 0.80.10 的 ATEVA 薄 fork。升级上游时应只重放品牌和功能裁剪补丁；Agent Profile、Subagent、Workflow 及企业策略继续由 ATEVA Runtime/Inline Extension 维护，避免与上游 TUI 演进耦合。
-
-`npm run pi:sync -- --version <version>` 默认只在隔离目录预演；`npm run pi:update -- --version <version>` 在校验通过后原子替换 vendor 并对齐配套 Pi 依赖。补丁冲突可通过 `--resolved` 续接，完整流程见 [Pi 上游同步指南](docs/pi-upstream-sync.md)。
-
 ## 安全与汽车行业边界
 
 - 模型请求会离开本机并到达所选公网供应商。先完成供应商、区域、数据保留和训练策略审批。
@@ -635,5 +629,5 @@ npm run check
 
 ## 许可证与第三方
 
-ATEVA Agent 原创源码采用 [MIT License](LICENSE)。作为二次开发基础的 Pi 0.80.10 同样采用 MIT License；命令输出 reducer 的上游来源、薄 fork、依赖来源和适用声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+ATEVA Agent 原创源码采用 [MIT License](LICENSE)。第三方组件、依赖来源和适用声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
