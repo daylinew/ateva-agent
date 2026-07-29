@@ -1,0 +1,100 @@
+stages:
+  - package
+  - publish
+
+variables:
+  npm_config_cache: "$CI_PROJECT_DIR/.npm-cache"
+  ATEVA_GENERIC_PACKAGE: "ateva-agent"
+
+cache:
+  key:
+    files:
+      - package-lock.json
+  paths:
+    - .npm-cache/
+
+package_windows_x64:
+  stage: package
+  tags:
+    - windows
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+  script:
+    - |
+      node --version
+      git --version
+      npm ci --ignore-scripts --no-audit --no-fund
+      if ($LASTEXITCODE -ne 0) { throw "npm ci failed." }
+
+      $packageBaseUrl = "$env:CI_API_V4_URL/projects/$env:CI_PROJECT_ID/packages/generic/$env:ATEVA_GENERIC_PACKAGE"
+      $manifestUrl = "$env:CI_API_V4_URL/projects/$env:CI_PROJECT_ID/releases/permalink/latest/downloads/ateva-agent/windows-x64/manifest.json"
+      powershell -NoProfile -ExecutionPolicy Bypass `
+        -File scripts/build-portable.ps1 `
+        -OutputDirectory artifacts `
+        -Channel stable `
+        -PackageBaseUrl $packageBaseUrl `
+        -UpdateManifestUrl $manifestUrl
+  artifacts:
+    expire_in: 14 days
+    paths:
+      - artifacts/
+
+publish_windows_x64:
+  stage: publish
+  tags:
+    - windows
+  needs:
+    - job: package_windows_x64
+      artifacts: true
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+  script:
+    - |
+      $version = (Get-Content -LiteralPath package.json -Raw | ConvertFrom-Json).version
+      $headers = @{ "JOB-TOKEN" = $env:CI_JOB_TOKEN }
+      $packageUrl = "$env:CI_API_V4_URL/projects/$env:CI_PROJECT_ID/packages/generic/$env:ATEVA_GENERIC_PACKAGE/$version"
+
+      Get-ChildItem -LiteralPath artifacts -File | ForEach-Object {
+        $target = "$packageUrl/$($_.Name)"
+        Invoke-RestMethod -Method Put -Uri $target -Headers $headers -InFile $_.FullName
+        Write-Output "Published $target"
+      }
+
+      $archive = Get-ChildItem -LiteralPath artifacts -Filter "*.zip" -File -ErrorAction Stop
+      $checksum = Get-ChildItem -LiteralPath artifacts -Filter "*.zip.sha256" -File -ErrorAction Stop
+      $manifest = Get-ChildItem -LiteralPath artifacts -Filter "*.manifest.json" -File -ErrorAction Stop
+      if (@($archive).Count -ne 1 -or @($checksum).Count -ne 1 -or @($manifest).Count -ne 1) {
+        throw "Expected exactly one ZIP, checksum, and manifest."
+      }
+
+      $releaseBody = @{
+        name = "ATEVA Agent $version"
+        tag_name = $env:CI_COMMIT_TAG
+        description = "ATEVA Agent Windows x64 internal release $version"
+        assets = @{
+          links = @(
+            @{
+              name = $archive.Name
+              url = "$packageUrl/$($archive.Name)"
+              direct_asset_path = "/ateva-agent/windows-x64/package.zip"
+              link_type = "package"
+            },
+            @{
+              name = $checksum.Name
+              url = "$packageUrl/$($checksum.Name)"
+              direct_asset_path = "/ateva-agent/windows-x64/package.zip.sha256"
+              link_type = "other"
+            },
+            @{
+              name = $manifest.Name
+              url = "$packageUrl/$($manifest.Name)"
+              direct_asset_path = "/ateva-agent/windows-x64/manifest.json"
+              link_type = "other"
+            }
+          )
+        }
+      } | ConvertTo-Json -Depth 8
+      $releaseUrl = "$env:CI_API_V4_URL/projects/$env:CI_PROJECT_ID/releases"
+      Invoke-RestMethod -Method Post -Uri $releaseUrl -Headers $headers -ContentType "application/json" -Body $releaseBody
+  environment:
+    name: internal-release

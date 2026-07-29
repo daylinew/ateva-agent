@@ -1,13 +1,10 @@
 [CmdletBinding()]
 param(
   [string]$OutputDirectory = "artifacts",
-  [string]$NodeArchive,
-  [string]$PortableGitDirectory,
   [ValidateSet("stable", "beta")]
   [string]$Channel = "stable",
   [string]$PackageBaseUrl,
-  [switch]$UseCurrentNode,
-  [switch]$UseCurrentGit,
+  [string]$UpdateManifestUrl,
   [switch]$SkipCheck,
   [switch]$AllowDirty,
   [switch]$KeepStaging
@@ -21,6 +18,7 @@ $Package = Get-Content -LiteralPath (Join-Path $ProjectRoot "package.json") -Raw
   ConvertFrom-Json
 $Version = [string]$Package.version
 $Platform = "win-x64"
+$MinimumNodeVersion = [version]"22.19.0"
 
 if ($Version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') {
   throw "package.json contains an invalid semantic version: $Version"
@@ -59,20 +57,6 @@ function Invoke-Checked {
   }
 }
 
-function Copy-DirectoryContents {
-  param(
-    [Parameter(Mandatory)]
-    [string]$Source,
-    [Parameter(Mandatory)]
-    [string]$Destination
-  )
-
-  New-Item -ItemType Directory -Path $Destination -Force | Out-Null
-  Get-ChildItem -LiteralPath $Source -Force | ForEach-Object {
-    Copy-Item -LiteralPath $_.FullName -Destination $Destination -Recurse -Force
-  }
-}
-
 function Resolve-OutputPath {
   param([Parameter(Mandatory)][string]$Path)
 
@@ -82,6 +66,43 @@ function Resolve-OutputPath {
   return [System.IO.Path]::GetFullPath((Join-Path $ProjectRoot $Path))
 }
 
+$BuildNodeInfo = Get-Command node.exe -ErrorAction SilentlyContinue
+if (-not $BuildNodeInfo) {
+  $BuildNodeInfo = Get-Command node -ErrorAction Stop
+}
+$BuildNode = $BuildNodeInfo.Source
+$BuildNodeVersionText = (& $BuildNode -p "process.versions.node").Trim()
+if ([version]$BuildNodeVersionText -lt $MinimumNodeVersion) {
+  throw "ATEVA Agent requires Node.js $MinimumNodeVersion or newer; the build host has $BuildNodeVersionText."
+}
+$NodeArchitecture = (& $BuildNode -p "process.arch").Trim()
+if ($NodeArchitecture -ne "x64") {
+  throw "The Windows x64 package must be built with an x64 Node.js runtime; found $NodeArchitecture."
+}
+
+$BuildGitInfo = Get-Command git.exe -ErrorAction SilentlyContinue
+if (-not $BuildGitInfo) {
+  $BuildGitInfo = Get-Command git -ErrorAction Stop
+}
+$BuildGit = $BuildGitInfo.Source
+$BuildGitVersion = (@(& $BuildGit --version) -join "").Trim()
+if ($LASTEXITCODE -ne 0 -or -not $BuildGitVersion.StartsWith("git version ")) {
+  throw "Git for Windows could not be executed."
+}
+
+$GitRoot = [System.IO.Path]::GetFullPath(
+  (Join-Path (Split-Path -Parent $BuildGit) "..")
+)
+$BuildBash = Join-Path $GitRoot "bin\bash.exe"
+if (-not (Test-Path -LiteralPath $BuildBash -PathType Leaf)) {
+  throw "Git Bash was not found in the Git for Windows installation: $GitRoot"
+}
+$BashProbe = (@(& $BuildBash -lc "printf ATEVA_BASH_OK") -join "").Trim()
+if ($LASTEXITCODE -ne 0 -or $BashProbe -ne "ATEVA_BASH_OK") {
+  throw "Git Bash could not execute commands."
+}
+$BuildBashVersion = (@(& $BuildBash --version) -join "`n").Split("`n")[0].Trim()
+
 $OutputRoot = Resolve-OutputPath $OutputDirectory
 New-Item -ItemType Directory -Path $OutputRoot -Force | Out-Null
 
@@ -90,14 +111,8 @@ $BuildRoot = Join-Path $ProjectRoot ".tmp\portable-build\$BuildId"
 $ReleaseName = "ateva-agent-$Version-$Platform"
 $ReleaseRoot = Join-Path $BuildRoot $ReleaseName
 $PayloadRoot = Join-Path $ReleaseRoot "payload"
-$RuntimeRoot = Join-Path $PayloadRoot "runtime"
-$ToolsRoot = Join-Path $PayloadRoot "tools"
-$BundledGitRoot = Join-Path $ToolsRoot "PortableGit"
 $AppRoot = Join-Path $PayloadRoot "app"
-$NodeExpandRoot = Join-Path $BuildRoot "node-runtime"
-
-New-Item -ItemType Directory -Path $RuntimeRoot, $ToolsRoot, $AppRoot -Force |
-  Out-Null
+New-Item -ItemType Directory -Path $AppRoot -Force | Out-Null
 
 try {
   $NpmCommandInfo = Get-Command npm.cmd -ErrorAction SilentlyContinue
@@ -110,79 +125,6 @@ try {
     Invoke-Checked -Command $NpmCommand -Arguments @("run", "build")
   } else {
     Invoke-Checked -Command $NpmCommand -Arguments @("run", "check")
-  }
-
-  if ($NodeArchive) {
-    $ResolvedNodeArchive = (Resolve-Path -LiteralPath $NodeArchive).Path
-    if ([System.IO.Path]::GetExtension($ResolvedNodeArchive) -ne ".zip") {
-      throw "-NodeArchive must point to an official Windows Node.js ZIP distribution."
-    }
-    New-Item -ItemType Directory -Path $NodeExpandRoot -Force | Out-Null
-    Expand-Archive -LiteralPath $ResolvedNodeArchive -DestinationPath $NodeExpandRoot -Force
-    $NodeExecutable = Get-ChildItem -LiteralPath $NodeExpandRoot -Filter "node.exe" -File -Recurse |
-      Sort-Object { $_.FullName.Length } |
-      Select-Object -First 1
-    if (-not $NodeExecutable) {
-      throw "The Node.js archive does not contain node.exe."
-    }
-    Copy-DirectoryContents -Source $NodeExecutable.Directory.FullName -Destination $RuntimeRoot
-  } elseif ($UseCurrentNode) {
-    $NodeExecutable = Get-Command node.exe -ErrorAction Stop
-    Copy-Item -LiteralPath $NodeExecutable.Source -Destination (Join-Path $RuntimeRoot "node.exe") -Force
-    @(
-      "This local test bundle contains only the current node.exe."
-      "Official releases must use -NodeArchive so the complete Node.js distribution and license are included."
-      "Source executable: $($NodeExecutable.Source)"
-    ) | Set-Content -LiteralPath (Join-Path $RuntimeRoot "RUNTIME-NOTICE.txt") -Encoding UTF8
-  } else {
-    throw "Provide an official node-v*-win-x64.zip with -NodeArchive. Use -UseCurrentNode only for local smoke tests."
-  }
-
-  if ($PortableGitDirectory) {
-    $ResolvedPortableGit = (Resolve-Path -LiteralPath $PortableGitDirectory).Path
-    Copy-DirectoryContents -Source $ResolvedPortableGit -Destination $BundledGitRoot
-  } elseif ($UseCurrentGit) {
-    $CurrentGit = Get-Command git.exe -ErrorAction Stop
-    $CurrentGitRoot = Split-Path -Parent (Split-Path -Parent $CurrentGit.Source)
-    Copy-DirectoryContents -Source $CurrentGitRoot -Destination $BundledGitRoot
-    @(
-      "This local test bundle copied the currently installed Git for Windows."
-      "Official releases must use -PortableGitDirectory with a pinned, internally mirrored PortableGit distribution."
-      "Source directory: $CurrentGitRoot"
-    ) | Set-Content -LiteralPath (Join-Path $BundledGitRoot "ATEVA-RUNTIME-NOTICE.txt") -Encoding UTF8
-  } else {
-    throw "Provide a pinned PortableGit directory with -PortableGitDirectory. Use -UseCurrentGit only for local smoke tests."
-  }
-
-  $BundledNode = Join-Path $RuntimeRoot "node.exe"
-  $BundledGit = Join-Path $BundledGitRoot "cmd\git.exe"
-  $BundledBash = Join-Path $BundledGitRoot "bin\bash.exe"
-  foreach ($RequiredExecutable in @($BundledNode, $BundledGit, $BundledBash)) {
-    if (-not (Test-Path -LiteralPath $RequiredExecutable -PathType Leaf)) {
-      throw "The bundled runtime is incomplete: $RequiredExecutable"
-    }
-  }
-
-  $NodeVersion = (& $BundledNode --version).Trim()
-  if ($LASTEXITCODE -ne 0) {
-    throw "The bundled Node.js runtime could not be executed."
-  }
-  $NodeCoreVersion = $NodeVersion.TrimStart("v").Split("-")[0]
-  if ([version]$NodeCoreVersion -lt [version]"22.19.0") {
-    throw "ATEVA Agent requires Node.js 22.19.0 or newer; the bundle contains $NodeVersion."
-  }
-  $NodeArchitecture = (& $BundledNode -p "process.arch").Trim()
-  if ($NodeArchitecture -ne "x64") {
-    throw "The portable Windows bundle requires an x64 Node.js runtime; found $NodeArchitecture."
-  }
-
-  $GitVersion = (& $BundledGit --version).Trim()
-  if ($LASTEXITCODE -ne 0 -or -not $GitVersion.StartsWith("git version ")) {
-    throw "The bundled Git runtime could not be executed."
-  }
-  $BashProbe = (& $BundledBash -lc "printf ATEVA_BASH_OK").Trim()
-  if ($LASTEXITCODE -ne 0 -or $BashProbe -ne "ATEVA_BASH_OK") {
-    throw "The bundled Git Bash runtime could not execute commands."
   }
 
   foreach ($File in @("package.json", "package-lock.json")) {
@@ -208,7 +150,17 @@ try {
     $VendoredInstallItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint
   ) -ne 0
   if ($IsReparsePoint) {
-    Remove-Item -LiteralPath $VendoredInstall -Force
+    $ResolvedVendoredInstall = [System.IO.Path]::GetFullPath($VendoredInstall)
+    $ExpectedNodeModules = [System.IO.Path]::GetFullPath(
+      (Join-Path $AppRoot "node_modules")
+    )
+    if (-not $ResolvedVendoredInstall.StartsWith(
+      $ExpectedNodeModules + [System.IO.Path]::DirectorySeparatorChar,
+      [StringComparison]::OrdinalIgnoreCase
+    )) {
+      throw "Refusing to remove an unexpected dependency link: $ResolvedVendoredInstall"
+    }
+    [System.IO.Directory]::Delete($ResolvedVendoredInstall)
     Copy-Item -LiteralPath (Join-Path $AppRoot "vendor\pi-coding-agent") -Destination $VendoredInstall -Recurse -Force
   }
 
@@ -244,19 +196,33 @@ try {
     version = $Version
     channel = $Channel
     platform = $Platform
-    nodeVersion = $NodeVersion
-    gitVersion = $GitVersion
+    minimumNodeVersion = $MinimumNodeVersion.ToString()
+    requiresGitForWindows = $true
+    buildNodeVersion = $BuildNodeVersionText
+    buildGitVersion = $BuildGitVersion
     gitCommit = $GitCommit
     dirty = $Dirty
     createdAt = [DateTimeOffset]::UtcNow.ToString("o")
     payloadDirectory = "payload"
     entrypoint = "payload/app/dist/cli/index.js"
+    updateManifestUrl = $UpdateManifestUrl
   }
   $ReleaseInfo | ConvertTo-Json -Depth 5 |
     Set-Content -LiteralPath (Join-Path $ReleaseRoot "release-info.json") -Encoding UTF8
 
+  if ($UpdateManifestUrl) {
+    $ParsedUpdateManifestUrl = $null
+    if (-not [Uri]::TryCreate($UpdateManifestUrl, [UriKind]::Absolute, [ref]$ParsedUpdateManifestUrl) -or
+        $ParsedUpdateManifestUrl.Scheme -notin @("http", "https")) {
+      throw "UpdateManifestUrl must be an absolute HTTP or HTTPS URL."
+    }
+    [ordered]@{ manifestUrl = $ParsedUpdateManifestUrl.AbsoluteUri } |
+      ConvertTo-Json |
+      Set-Content -LiteralPath (Join-Path $PayloadRoot "update-source.json") -Encoding UTF8
+  }
+
   $VersionOutput = (
-    & $BundledNode "--enable-source-maps" (Join-Path $AppRoot "dist\cli\index.js") "--version"
+    & $BuildNode "--enable-source-maps" (Join-Path $AppRoot "dist\cli\index.js") "--version"
   ).Trim()
   if ($LASTEXITCODE -ne 0 -or $VersionOutput -ne "ateva-agent $Version") {
     throw "Portable smoke test failed. Expected 'ateva-agent $Version', received '$VersionOutput'."
@@ -267,7 +233,13 @@ try {
   if (Test-Path -LiteralPath $ArchivePath) {
     Remove-Item -LiteralPath $ArchivePath -Force
   }
-  Compress-Archive -LiteralPath $ReleaseRoot -DestinationPath $ArchivePath -CompressionLevel Optimal
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  [System.IO.Compression.ZipFile]::CreateFromDirectory(
+    $BuildRoot,
+    $ArchivePath,
+    [System.IO.Compression.CompressionLevel]::Optimal,
+    $false
+  )
 
   $ArchiveHash = (Get-FileHash -LiteralPath $ArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()
   $ArchiveSize = (Get-Item -LiteralPath $ArchivePath).Length
@@ -291,11 +263,16 @@ try {
       sha256 = $ArchiveHash
       size = $ArchiveSize
     }
-    runtime = [ordered]@{
-      nodeVersion = $NodeVersion
+    requirements = [ordered]@{
+      minimumNodeVersion = $MinimumNodeVersion.ToString()
       architecture = $NodeArchitecture
-      gitVersion = $GitVersion
-      shell = "Git Bash"
+      gitForWindows = $true
+      gitBash = $true
+    }
+    build = [ordered]@{
+      nodeVersion = $BuildNodeVersionText
+      gitVersion = $BuildGitVersion
+      bashVersion = $BuildBashVersion
     }
     gitCommit = $GitCommit
   }
@@ -304,7 +281,8 @@ try {
     Set-Content -LiteralPath $ManifestPath -Encoding UTF8
 
   $SmokeRoot = Join-Path $BuildRoot "archive-smoke"
-  Expand-Archive -LiteralPath $ArchivePath -DestinationPath $SmokeRoot -Force
+  New-Item -ItemType Directory -Path $SmokeRoot -Force | Out-Null
+  [System.IO.Compression.ZipFile]::ExtractToDirectory($ArchivePath, $SmokeRoot)
   $ExpandedRelease = Join-Path $SmokeRoot $ReleaseName
   $ExpandedLauncher = Join-Path $ExpandedRelease "ateva-agent.cmd"
   $ExpandedOutput = (& $ExpandedLauncher "--version").Trim()
@@ -315,16 +293,17 @@ try {
   if ($LASTEXITCODE -ne 0) {
     throw "The compressed archive failed its post-extraction doctor check: $ExpandedDoctor"
   }
-  if ($ExpandedDoctor -notmatch "Git.+git version" -or $ExpandedDoctor -notmatch "Bash.+GNU bash") {
-    throw "The extracted archive did not discover its bundled Git and Git Bash runtimes."
+  $ExpandedDoctorText = $ExpandedDoctor -join "`n"
+  if ($ExpandedDoctorText -notmatch "Git.+git version" -or $ExpandedDoctorText -notmatch "Bash.+GNU bash") {
+    throw "The extracted archive did not discover Git for Windows and Git Bash."
   }
 
-  Write-Output "Portable ATEVA Agent bundle created:"
+  Write-Output "ATEVA Agent ZIP created:"
   Write-Output "  Archive:  $ArchivePath"
   Write-Output "  Manifest: $ManifestPath"
   Write-Output "  SHA-256:  $ArchiveHash"
   Write-Output "  Size:     $ArchiveSize bytes"
-  Write-Output "  Runtime:  Node.js $NodeVersion; $GitVersion; Git Bash"
+  Write-Output "  Requires: Node.js >= $MinimumNodeVersion; Git for Windows with Git Bash"
 } finally {
   if (-not $KeepStaging -and (Test-Path -LiteralPath $BuildRoot)) {
     $ResolvedBuildRoot = [System.IO.Path]::GetFullPath($BuildRoot)
