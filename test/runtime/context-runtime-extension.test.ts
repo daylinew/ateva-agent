@@ -89,6 +89,12 @@ describe("ATEVA context runtime extension", () => {
     } as unknown as ToolCallEvent, { hasUI: false } as ExtensionContext) as { block?: boolean; reason?: string };
     expect(result).toEqual({ block: true, reason: "Repository writes require approval." });
   });
+
+  it("registers MCP and Skill discovery commands", () => {
+    const harness = createHarness({ ...DEFAULT_CONFIG });
+
+    expect(harness.commands).toEqual(["context-output", "skills", "mcp"]);
+  });
 });
 
 function createHarness(
@@ -101,12 +107,15 @@ function createHarness(
   handlers: Map<string, (...args: unknown[]) => unknown>;
   registeredTools: string[];
   activeTools: string[];
+  commands: string[];
 } {
   const handlers = new Map<string, (...args: unknown[]) => unknown>();
   const registeredTools: string[] = [];
+  const commands: string[] = [];
   const result = {
     handlers,
     registeredTools,
+    commands,
     activeTools: ["read", "bash", "edit", "grep", "find", "ls"],
   };
   const pi = {
@@ -116,7 +125,9 @@ function createHarness(
     registerTool(tool: { name: string }) {
       registeredTools.push(tool.name);
     },
-    registerCommand() {},
+    registerCommand(name: string) {
+      commands.push(name);
+    },
     getActiveTools() {
       return [...result.activeTools];
     },

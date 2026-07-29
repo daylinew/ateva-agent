@@ -19,6 +19,7 @@ export interface AtevaPaths {
   globalWorkspaceDir: string;
   agentsDir: string;
   workflowsDir: string;
+  reviewRulesDir: string;
   artifactsDir: string;
   logsDir: string;
 }
@@ -62,6 +63,7 @@ export function resolveAtevaPaths(home = resolveAtevaHome()): AtevaPaths {
     globalWorkspaceDir: join(normalizedHome, "workspace"),
     agentsDir: join(normalizedHome, "agents"),
     workflowsDir: join(normalizedHome, "workflows"),
+    reviewRulesDir: join(normalizedHome, "review-rules"),
     artifactsDir: join(normalizedHome, "artifacts"),
     logsDir: join(normalizedHome, "logs"),
   };

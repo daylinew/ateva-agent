@@ -47,6 +47,34 @@ describe("ATEVA Agent interactive CLI", () => {
     expect(terminal.closed).toBe(true);
   });
 
+  it("supports goal, generated plan, and explicit Skill commands", async () => {
+    const fixture = await createFixture();
+    const runtime = new ScriptedRuntime();
+    const terminal = new ScriptedTerminal([
+      "/goal Add MCP and Skill support",
+      "/plan create include security checks",
+      "/skill:diagnostics inspect CAN parsing",
+      "/status",
+      "/exit",
+    ]);
+    const execution = capture(fixture.store, runtime, terminal);
+
+    expect(await runCli(["chat"], execution.dependencies)).toBe(0);
+
+    expect(runtime.sessions[0]?.prompts[0]).toContain(
+      "Create or refresh an actionable execution plan",
+    );
+    expect(runtime.sessions[0]?.prompts[0]).toContain(
+      "Additional planning guidance: include security checks",
+    );
+    expect(runtime.sessions[0]?.prompts[1]).toBe(
+      "/skill:diagnostics inspect CAN parsing",
+    );
+    expect(execution.stdout.text).toContain(
+      "Goal (active): Add MCP and Skill support",
+    );
+    expect(execution.stdout.text).toContain("Goal: Add MCP and Skill support");
+  });
   it("starts interactive chat for an empty argv when interactive mode is explicit", async () => {
     const fixture = await createFixture();
     const runtime = new ScriptedRuntime();

@@ -19,6 +19,7 @@ export class ConfigStore {
       this.paths.globalWorkspaceDir,
       this.paths.agentsDir,
       this.paths.workflowsDir,
+      this.paths.reviewRulesDir,
       this.paths.artifactsDir,
       this.paths.logsDir,
     ].map((directory) => mkdir(directory, { recursive: true })));

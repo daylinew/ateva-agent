@@ -3,6 +3,12 @@ import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type { AgentProfile } from "../agents/types.js";
 import type { ThinkingLevel } from "../config/types.js";
 import type { AtevaSessionEventListener } from "./events.js";
+import type {
+  AtevaGoalPlanMutation,
+  AtevaGoalPlanState,
+} from "./goal-plan.js";
+
+export type AtevaResourcePolicyMode = "default" | "isolated";
 
 export interface CreateAtevaSessionOptions {
   cwd: string;
@@ -16,6 +22,8 @@ export interface CreateAtevaSessionOptions {
   persistSession?: boolean;
   customTools?: ToolDefinition[];
   onEvent?: AtevaSessionEventListener;
+  /** Isolated mode disables repository instructions, Skills, context tools, and MCP. */
+  resourcePolicyMode?: AtevaResourcePolicyMode;
 }
 
 export interface AtevaPromptResult {
@@ -61,6 +69,9 @@ export interface AtevaSessionHandle {
   refreshModels(): Promise<AtevaModelCatalog>;
   setModel(reference: string): Promise<void>;
   setThinkingLevel(level: ThinkingLevel): void;
+  /** Session-scoped interactive goal/plan controls. */
+  getGoalPlanState?(): AtevaGoalPlanState;
+  updateGoalPlan?(mutation: AtevaGoalPlanMutation): AtevaGoalPlanState;
   abort(): Promise<void>;
   dispose(): void;
 }

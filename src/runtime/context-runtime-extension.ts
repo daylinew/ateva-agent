@@ -1,6 +1,7 @@
 import {
   isToolCallEventType,
   type ExtensionContext,
+  type ExtensionCommandContext,
   type InlineExtension,
   type ToolCallEvent,
 } from "@earendil-works/pi-coding-agent";
@@ -118,8 +119,86 @@ export function createAtevaContextRuntimeExtension(
           );
         },
       });
+      pi.registerCommand("skills", {
+        description: "List loaded Agent Skills; invoke one with /skill:<name>",
+        handler: async (args, context) => {
+          const query = args.trim().toLowerCase();
+          const skills = (context.getSystemPromptOptions().skills ?? []).filter((skill) =>
+            !query || `${skill.name} ${skill.description}`.toLowerCase().includes(query),
+          );
+          const message = skills.length === 0
+            ? query
+              ? `No loaded Skill matches '${args.trim()}'.`
+              : "No Skills are loaded for this workspace."
+            : [
+                `Loaded Skills (${skills.length}):`,
+                ...skills.map((skill) =>
+                  `- ${skill.name} — ${skill.description}\n  Invoke: /skill:${skill.name}`,
+                ),
+              ].join("\n");
+          context.ui.notify(message, skills.length > 0 ? "info" : "warning");
+        },
+      });
+      pi.registerCommand("mcp", {
+        description: "Show MCP proxy status or discover configured servers/tools",
+        handler: async (args, context) => {
+          await runMcpCommand(mcpProxy, args, context, options);
+        },
+      });
     },
   };
+}
+async function runMcpCommand(
+  mcpProxy: McpProxyManager | undefined,
+  rawArguments: string,
+  context: ExtensionCommandContext,
+  options: AtevaContextRuntimeExtensionOptions,
+): Promise<void> {
+  if (!mcpProxy) {
+    context.ui.notify(
+      [
+        "MCP proxy is disabled.",
+        "Enable it with: ateva-agent config set mcpProxyEnabled true",
+        `Configuration: ${options.mcpConfigFile}`,
+      ].join("\n"),
+      "warning",
+    );
+    return;
+  }
+
+  const [rawAction = "list", ...rest] = rawArguments.trim().split(/\s+/u).filter(Boolean);
+  const action = rawAction.toLowerCase();
+  let request: Parameters<McpProxyManager["request"]>[0];
+  if (action === "list" || action === "status") {
+    request = { action: "list" };
+  } else if (action === "search") {
+    request = { action: "search", query: rest.join(" ") };
+  } else if (action === "schema") {
+    if (!rest[0]) throw new Error("Usage: /mcp schema <server> [tool]");
+    request = {
+      action: "schema",
+      server: rest[0],
+      ...(rest[1] ? { tool: rest[1] } : {}),
+    };
+  } else if (action === "auth" || action === "auth-check" || action === "auth_check") {
+    if (!rest[0]) throw new Error("Usage: /mcp auth-check <server>");
+    request = { action: "auth_check", server: rest[0] };
+  } else {
+    throw new Error("Usage: /mcp [list|search <query>|schema <server> [tool]|auth-check <server>]");
+  }
+
+  const result = await mcpProxy.request(request, context.signal);
+  const body = JSON.stringify(result, null, 2);
+  const maximum = 12_000;
+  context.ui.notify(
+    [
+      "MCP proxy: enabled",
+      `Configuration: ${options.mcpConfigFile}`,
+      "",
+      body.length > maximum ? `${body.slice(0, maximum)}\n…` : body,
+    ].join("\n"),
+    "info",
+  );
 }
 async function toolBlockReason(
   evaluation: ToolPolicyEvaluation,

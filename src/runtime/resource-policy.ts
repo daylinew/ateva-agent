@@ -10,6 +10,7 @@ export interface AtevaResourcePolicyOptions {
   readonly cwd: string;
   readonly contextRoot: string;
   readonly runtimeDir: string;
+  readonly mode?: "default" | "isolated";
 }
 
 /**
@@ -20,18 +21,21 @@ export interface AtevaResourcePolicyOptions {
 export function createAtevaResourcePolicy(options: AtevaResourcePolicyOptions) {
   const contextRoot = canonicalOrResolved(options.contextRoot);
   const runtimeDir = canonicalOrResolved(options.runtimeDir);
+  const isolated = options.mode === "isolated";
 
   return {
     noExtensions: true,
-    noSkills: false,
+    noSkills: isolated,
     noPromptTemplates: true,
     noThemes: true,
-    noContextFiles: false,
-    additionalSkillPaths: collectProjectSkillPaths(options.cwd, contextRoot),
+    noContextFiles: isolated,
+    additionalSkillPaths: isolated ? [] : collectProjectSkillPaths(options.cwd, contextRoot),
     agentsFilesOverride: (base: { agentsFiles: AtevaContextFile[] }) => ({
-      agentsFiles: base.agentsFiles.filter((file) =>
-        isAllowedAgentsFile(file.path, contextRoot, runtimeDir),
-      ),
+      agentsFiles: isolated
+        ? []
+        : base.agentsFiles.filter((file) =>
+            isAllowedAgentsFile(file.path, contextRoot, runtimeDir),
+          ),
     }),
   } as const;
 }

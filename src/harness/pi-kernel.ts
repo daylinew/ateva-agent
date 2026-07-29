@@ -72,10 +72,12 @@ export async function runWithPiHarness(
   await configStore.ensureDirectories();
   const config = await configStore.load();
   const paths = configStore.paths;
-  const automaticVerification = config.automaticCodeVerification &&
-    supportsAutomaticCodeVerification(options.profile)
-    ? new AutomaticCodeVerificationTracker()
-    : undefined;
+  const isolated = options.resourcePolicyMode === "isolated";
+  const automaticVerification =
+    !isolated && config.automaticCodeVerification &&
+      supportsAutomaticCodeVerification(options.profile)
+      ? new AutomaticCodeVerificationTracker()
+      : undefined;
   const modelRuntime = await ModelRuntime.create({
     authPath: paths.credentialsFile,
     modelsPath: paths.modelsFile,
@@ -96,10 +98,12 @@ export async function runWithPiHarness(
     enableAnalytics: false,
     sessionDir: paths.sessionsDir,
   }, { projectTrusted: false });
-  const projectRules = await loadControlledProjectRules(
-    options.contextRoot ?? options.cwd,
-    options.profile.contextPolicy?.projectRules,
-  );
+  const projectRules = isolated
+    ? []
+    : await loadControlledProjectRules(
+        options.contextRoot ?? options.cwd,
+        options.profile.contextPolicy?.projectRules,
+      );
   const resourceLoader = new DefaultResourceLoader({
     cwd: options.cwd,
     agentDir: paths.runtimeDir,
@@ -108,6 +112,7 @@ export async function runWithPiHarness(
       cwd: options.cwd,
       contextRoot: options.contextRoot ?? options.cwd,
       runtimeDir: paths.runtimeDir,
+      ...(options.resourcePolicyMode ? { mode: options.resourcePolicyMode } : {}),
     }),
     systemPrompt: [
       options.profile.systemPrompt,
@@ -141,7 +146,7 @@ export async function runWithPiHarness(
     .filter(([name]) => options.profile.tools.includes(name))
     .map(([name, factory]) => factory(options.cwd, name === "bash" ? shellOperations : undefined));
   const customTools: ToolDefinition[] = [
-    ...(config.contextToolsMode === "off" ? [] : createAtevaContextTools({
+    ...(isolated || config.contextToolsMode === "off" ? [] : createAtevaContextTools({
       cwd: options.cwd,
       artifactsDir: paths.artifactsDir,
       policy: reductionPolicy,
@@ -150,7 +155,7 @@ export async function runWithPiHarness(
     ...(lspManager ? [createLspTool(lspManager)] : []),
     ...(options.customTools ?? []),
   ];
-  const mcpProxy = config.mcpProxyEnabled
+  const mcpProxy = !isolated && config.mcpProxyEnabled
     ? new McpProxyManager({
         configFile: paths.mcpFile,
         cwd: options.cwd,
@@ -162,7 +167,10 @@ export async function runWithPiHarness(
   if (mcpProxy) customTools.push(mcpProxy.createTool());
   const allTools = [...tools, ...customTools.map(asAgentTool)];
   assertUniqueToolNames(allTools);
-  const activeNames = mapContextToolNames(options.profile.tools, config.contextToolsMode)
+  const requestedToolNames = isolated
+    ? [...options.profile.tools]
+    : mapContextToolNames(options.profile.tools, config.contextToolsMode);
+  const activeNames = requestedToolNames
     .filter((name) => allTools.some((tool) => tool.name === name));
   if (mcpProxy) activeNames.push("ateva_mcp_proxy");
 
@@ -243,7 +251,7 @@ export async function runWithPiHarness(
       },
       ...(options.signal ? { signal: options.signal } : {}),
       execute: async (context) => {
-        const abortHarness = (): void => { void harness.abort(); };
+        const abortHarness = (): void => { void harness.abort().catch(() => undefined); };
         context.signal.addEventListener("abort", abortHarness, { once: true });
         const unsubscribe = harness.subscribe(async (event) => {
           context.activity(event.type, journalEvent(event));
@@ -323,7 +331,7 @@ export async function runWithPiHarness(
     });
     throw error;
   } finally {
-    await harness.abort().catch(() => undefined);
+    await abortHarnessWithinGrace(harness);
     await env.cleanup();
     await lspManager?.dispose();
     await mcpProxy?.close();
@@ -452,5 +460,23 @@ function emit(options: RunAgentOptions, event: Parameters<NonNullable<RunAgentOp
     options.onEvent?.(structuredClone(event));
   } catch {
     // Observers cannot affect the execution kernel.
+  }
+}
+
+async function abortHarnessWithinGrace(
+  harness: AgentHarness,
+  graceMs = 5_000,
+): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<void>((resolveTimeout) => {
+    timer = setTimeout(resolveTimeout, graceMs);
+  });
+  try {
+    await Promise.race([
+      harness.abort().then(() => undefined, () => undefined),
+      timeout,
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }

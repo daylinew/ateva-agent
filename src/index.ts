@@ -14,6 +14,15 @@ export { DEFAULT_CONFIG, parseConfig } from "./config/types.js";
 export type { AtevaConfig, ContextToolsMode, SandboxMode, ThinkingLevel, ToolExecutionDecision } from "./config/types.js";
 export type { AtevaSessionEvent, AtevaSessionEventListener } from "./runtime/events.js";
 export { AtevaRuntimeFactory, describeRuntimeConfig } from "./runtime/ateva-runtime.js";
+export { ATEVA_GOAL_PLAN_ENTRY_TYPE } from "./runtime/goal-plan.js";
+export type {
+  AtevaGoal,
+  AtevaGoalPlanMutation,
+  AtevaGoalPlanState,
+  AtevaGoalStatus,
+  AtevaPlanStep,
+  AtevaPlanStepStatus,
+} from "./runtime/goal-plan.js";
 export * from "./policy/index.js";
 export {
   COMMAND_OUTPUT_REDUCERS,
@@ -32,6 +41,7 @@ export type {
   AtevaModelCatalog,
   AtevaModelInfo,
   AtevaPromptResult,
+  AtevaResourcePolicyMode,
   AtevaSessionHandle,
   CreateAtevaSessionOptions,
   RunAgentOptions,
@@ -76,3 +86,4 @@ export * from "./harness/index.js";
 export * from "./sandbox/index.js";
 export * from "./workflow/index.js";
 export * from "./update/index.js";
+export * from "./review/index.js";

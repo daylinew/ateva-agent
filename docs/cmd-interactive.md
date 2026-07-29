@@ -99,15 +99,24 @@ ATEVA 薄 fork 当前保留以下 Pi 原生命令：
 
 | 命令 | 用途 |
 |---|---|
+| `/goal [objective]` | 查看或设置会话级目标；`complete` 完成，`clear` 清理 |
+| `/plan [create|show|clear]` | 生成、查看或清理目标计划；`set step1 | step2` 可手工设置 |
+| `/skills [search]` | 列出当前工作区加载的 Skill；使用 `/skill:<name> [args]` 调用 |
+| `/mcp [list|search|schema|auth-check]` | 查看 MCP proxy 状态并按需发现服务器、工具和 Schema |
 | `/agents` | 打开 Agent Profile 可视化选择器 |
 | `/sessions` | 打开会话中心，默认列出当前项目的会话，支持恢复、归档、重命名与删除 |
 | `/agent [id]` | 选择指定 Profile；不带参数时打开选择器 |
 | `/workflows` | 浏览已发现的 ATEVA Workflow 并选择执行 |
 | `/workflow [name] [key=value ...]` | 按名称或路径执行 Workflow，并传入输入参数 |
 
+`/goal` 和 `/plan` 状态保存在当前会话 JSONL 的 ATEVA 自定义条目中，恢复会话或沿同一分支继续时会重建；新会话不会继承旧目标。活动目标与计划会在每轮调用前注入系统上下文，模型使用 `ateva_update_plan` 更新步骤。计划最多 64 步，同一时间最多一个 `in_progress`；仍有未完成步骤时拒绝 `/goal complete`。
+
+Skill 从用户级 `runtime/skills`、工作区 `.ateva-agent/skills` 和 `.agents/skills` 发现。`/skills` 只展示实际已加载的条目，`/skill:<name>` 会展开对应 `SKILL.md`。MCP 只读取用户级 `mcp.json`；默认关闭，启用 `mcpProxyEnabled` 后 `/mcp` 与模型侧 `ateva_mcp_proxy` 共享同一套惰性连接和按需 Schema 发现逻辑。
+
 切换 Agent Profile 会开始一个新会话，使新的独立系统提示词、工具白名单、可选固定模型和受控项目规则完整生效。`coder` 主 Agent 还可以调用内置 `subagent` 工具；每个 Subagent 使用自己的 Profile，可配置独立模型和系统提示词，并接收结构化任务包与输出契约。
 
 Workflow 从用户级 `%LOCALAPPDATA%\ATEVA Agent\workflows` 和项目级 `<workspace>\.ateva-agent\workflows` 发现。执行状态显示在 TUI 状态栏，结束后结果以可见的 ATEVA 自定义消息插入当前会话。
+
 ## 7. 全局会话中心
 
 直接启动 `ateva-agent` 或在聊天中输入 `/sessions` 会打开会话中心。会话 JSONL 转录保存在 ATEVA Home 的 `sessions` 目录；`sessions.sqlite` 只保存可重建的目录元数据，例如项目归属、标题、最后打开时间和归档状态。

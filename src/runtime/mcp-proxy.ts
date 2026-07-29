@@ -36,6 +36,14 @@ interface ConnectedServer {
   client: Client;
   config: McpServerConfig;
 }
+export interface McpProxyRequest {
+  action: "list" | "search" | "schema" | "invoke" | "auth_check";
+  server?: string;
+  query?: string;
+  tool?: string;
+  arguments?: Record<string, unknown>;
+}
+
 
 export interface McpProxyOptions {
   configFile: string;
@@ -87,7 +95,7 @@ export class McpProxyManager {
       parameters: McpProxyParameters,
       executionMode: "sequential",
       execute: async (toolCallId, params, signal) => {
-        const result = await this.#execute(params, signal);
+        const result = await this.request(params, signal);
         const raw = JSON.stringify(result, null, 2);
         const reduction = reduceToolOutput(
           raw,
@@ -118,6 +126,13 @@ export class McpProxyManager {
     });
   }
 
+  async request(
+    params: McpProxyRequest,
+    signal?: AbortSignal,
+  ): Promise<unknown> {
+    return await this.#execute(params, signal);
+  }
+
   async close(): Promise<void> {
     await Promise.allSettled(
       [...this.#connections.values()].map(({ client }) => client.close()),
@@ -126,13 +141,7 @@ export class McpProxyManager {
   }
 
   async #execute(
-    params: {
-      action: "list" | "search" | "schema" | "invoke" | "auth_check";
-      server?: string;
-      query?: string;
-      tool?: string;
-      arguments?: Record<string, unknown>;
-    },
+    params: McpProxyRequest,
     signal: AbortSignal | undefined,
   ): Promise<unknown> {
     const configured = await loadMcpConfig(this.#options.configFile);

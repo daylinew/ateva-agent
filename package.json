@@ -28,6 +28,7 @@
     "README.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
+    "scripts/run-review-ci.mjs",
     "scripts/install.ps1",
     "scripts/install.sh",
     "scripts/soak-test.mjs",

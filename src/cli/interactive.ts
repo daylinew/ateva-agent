@@ -4,6 +4,14 @@ import type { Readable, Writable } from "node:stream";
 import type { AgentRegistry } from "../agents/registry.js";
 import { BRAND } from "../brand.js";
 import type { AtevaConfig, ThinkingLevel } from "../config/types.js";
+import {
+  applyGoalPlanMutation,
+  emptyGoalPlanState,
+  formatGoalPlanState,
+  type AtevaGoalPlanMutation,
+  type AtevaGoalPlanState,
+} from "../runtime/goal-plan.js";
+import { createPlanningPrompt, parseManualPlan } from "../runtime/goal-plan-extension.js";
 import type { AtevaSessionEvent } from "../runtime/events.js";
 import type {
   AtevaPromptResult,
@@ -63,6 +71,7 @@ interface SessionBinding {
   state: SessionState;
   session: AtevaSessionHandle;
   subagentInvoker: RuntimeSubagentInvoker;
+  goalPlan: AtevaGoalPlanState;
 }
 
 const THINKING_LEVELS = new Set<ThinkingLevel>([
@@ -191,7 +200,7 @@ export async function runInteractiveSession(
 
       if (input.startsWith("//")) {
         input = input.slice(1);
-      } else if (input.startsWith("/")) {
+      } else if (input.startsWith("/") && !input.toLowerCase().startsWith("/skill:")) {
         try {
           const commandResult = await handleCommand(
             input,
@@ -207,10 +216,12 @@ export async function runInteractiveSession(
           );
           if (commandResult.action === "exit") break;
           if (commandResult.binding) binding = commandResult.binding;
+          if (commandResult.prompt) input = commandResult.prompt;
+          else continue;
         } catch (error) {
           context.stderr.write(`ATEVA Agent: ${sanitizeInteractiveError(error)}\n`);
+          continue;
         }
-        continue;
       }
 
       sawDelta = false;
@@ -283,7 +294,12 @@ async function createBinding(
     ...(context.env.ATEVA_AGENT_API_KEY ? { apiKey: context.env.ATEVA_AGENT_API_KEY } : {}),
     onEvent: (event) => forwardEvent(event, context, markDelta),
   });
-  return { state, session, subagentInvoker };
+  return {
+    state,
+    session,
+    subagentInvoker,
+    goalPlan: session.getGoalPlanState?.() ?? emptyGoalPlanState(),
+  };
 }
 
 async function replaceBinding(
@@ -300,7 +316,7 @@ async function replaceBinding(
 }
 
 type CommandResult =
-  | { action: "continue"; binding?: SessionBinding }
+  | { action: "continue"; binding?: SessionBinding; prompt?: string }
   | { action: "exit" };
 
 async function handleCommand(
@@ -394,6 +410,56 @@ async function handleCommand(
       binding: await switchInteractiveModel(context, binding, selected.reference),
     };
   }
+  if (name === "goal") {
+    const raw = args.join(" ").trim();
+    const current = currentGoalPlan(binding);
+    if (!raw || raw.toLowerCase() === "show") {
+      context.stdout.write(`${formatGoalPlanState(current)}\n`);
+      return { action: "continue" };
+    }
+    const lower = raw.toLowerCase();
+    const mutation: AtevaGoalPlanMutation = lower === "clear"
+      ? { action: "clear_goal" }
+      : lower === "complete"
+        ? { action: "complete_goal" }
+        : {
+            action: "set_goal",
+            objective: lower.startsWith("set ") ? raw.slice(4).trim() : raw,
+          };
+    const next = updateBindingGoalPlan(binding, mutation);
+    context.stdout.write(`${formatGoalPlanState(next.goalPlan)}\n`);
+    return { action: "continue", binding: next };
+  }
+  if (name === "plan") {
+    const raw = args.join(" ").trim();
+    const lower = raw.toLowerCase();
+    const current = currentGoalPlan(binding);
+    if (lower === "show" || (!raw && current.plan.length > 0)) {
+      context.stdout.write(`${formatGoalPlanState(current)}\n`);
+      return { action: "continue" };
+    }
+    if (lower === "clear") {
+      const next = updateBindingGoalPlan(binding, { action: "clear_plan" });
+      context.stdout.write(`${formatGoalPlanState(next.goalPlan)}\n`);
+      return { action: "continue", binding: next };
+    }
+    if (lower.startsWith("set ")) {
+      const next = updateBindingGoalPlan(binding, {
+        action: "set_plan",
+        steps: parseManualPlan(raw.slice(4)),
+      });
+      context.stdout.write(`${formatGoalPlanState(next.goalPlan)}\n`);
+      return { action: "continue", binding: next };
+    }
+    if (!current.goal) {
+      throw new Error("No active goal. Set one with /goal <objective> before creating a plan.");
+    }
+    const guidance = lower.startsWith("create ") ? raw.slice(7).trim() : raw;
+    return {
+      action: "continue",
+      prompt: createPlanningPrompt(current, guidance),
+    };
+  }
   if (name === "thinking") {
     if (args.length === 0) {
       context.stdout.write(`Thinking: ${binding.session.thinkingLevel}\n`);
@@ -411,8 +477,7 @@ async function handleCommand(
     return {
       action: "continue",
       binding: {
-        session: binding.session,
-        subagentInvoker: binding.subagentInvoker,
+        ...binding,
         state: { ...binding.state, thinkingLevel: appliedThinkingLevel },
       },
     };
@@ -442,10 +507,11 @@ function printStatus(context: InteractiveContext, binding: SessionBinding): void
   context.stdout.write(`Model: ${modelReference ?? "automatic selection"}\n`);
   context.stdout.write(`Thinking: ${binding.session.thinkingLevel}\n`);
   context.stdout.write(`Persistence: ${binding.state.persistSession ? "on" : "off"}\n`);
+  context.stdout.write(`Goal: ${currentGoalPlan(binding).goal?.objective ?? "not set"}\n`);
 }
 
 export function interactiveHelpText(): string {
-  return `Interactive commands:\n  /help                       Show this command list\n  /status                     Show session, model, and workspace\n  /agents                     List agent profiles (* is active)\n  /agent <id>                 Switch agent and start a new conversation\n  /model [search]             Refresh and choose a model; save it as default\n  /thinking <level>           Change thinking level and preserve conversation context\n  /new                        Start a new conversation with current settings\n  /clear                      Clear the terminal display\n  /exit, /quit                Exit ATEVA Agent\n  //text                      Send a prompt that starts with '/'\n`;
+  return `Interactive commands:\n  /help                       Show this command list\n  /status                     Show session, model, workspace, and goal\n  /goal [objective]           Show or set the session goal; also supports complete/clear\n  /plan [create|show|clear]   Generate or manage the goal plan; use set with | separated steps\n  /skill:<name> [args]        Invoke a loaded Agent Skill\n  /agents                     List agent profiles (* is active)\n  /agent <id>                 Switch agent and start a new conversation\n  /model [search]             Refresh and choose a model; save it as default\n  /thinking <level>           Change thinking level and preserve conversation context\n  /new                        Start a new conversation with current settings\n  /clear                      Clear the terminal display\n  /exit, /quit                Exit ATEVA Agent\n  //text                      Send a prompt that starts with '/'\n`;
 }
 
 async function switchInteractiveModel(
@@ -487,8 +553,7 @@ async function switchInteractiveModel(
   }
 
   return {
-    session: binding.session,
-    subagentInvoker: binding.subagentInvoker,
+    ...binding,
     state: {
       ...binding.state,
       ...(provider ? { provider } : {}),
@@ -513,6 +578,18 @@ function forwardEvent(
   }
 }
 
+function currentGoalPlan(binding: SessionBinding): AtevaGoalPlanState {
+  return binding.session.getGoalPlanState?.() ?? binding.goalPlan;
+}
+
+function updateBindingGoalPlan(
+  binding: SessionBinding,
+  mutation: AtevaGoalPlanMutation,
+): SessionBinding {
+  const goalPlan = binding.session.updateGoalPlan?.(mutation)
+    ?? applyGoalPlanMutation(currentGoalPlan(binding), mutation);
+  return { ...binding, goalPlan };
+}
 function requireNoArguments(command: string, args: readonly string[]): void {
   if (args.length > 0) throw new Error(`Usage: /${command}`);
 }

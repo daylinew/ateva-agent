@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="drawio" version="30.0.4">
+  <diagram name="ATEVA 发布与更新">
+    <mxGraphModel dx="1600" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1650" pageHeight="930" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="2" value="发布面：GitLab 内网" style="swimlane;startSize=36;container=1;pointerEvents=0;rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry x="40" y="40" width="1510" height="230" as="geometry" />
+        </mxCell>
+        <mxCell id="3" value="版本标签&#xa;v0.2.0" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;" vertex="1" parent="2">
+          <mxGeometry x="50" y="90" width="190" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="4" value="GitLab CI&#xa;校验 · 构建 · 打包 · 发布" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="2">
+          <mxGeometry x="350" y="80" width="270" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="5" value="npm Package Registry&#xa;@company/ateva-agent&#xa;stable / beta 标签" style="shape=cylinder3;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="2">
+          <mxGeometry x="760" y="55" width="270" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="6" value="GitLab Release&#xa;变更说明 · 回滚版本" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="2">
+          <mxGeometry x="1190" y="80" width="260" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="7" value="员工电脑：首次安装与日常运行" style="swimlane;startSize=36;container=1;pointerEvents=0;rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry x="40" y="330" width="1510" height="300" as="geometry" />
+        </mxCell>
+        <mxCell id="8" value="一次性安装脚本&#xa;配置内网 registry 与只读凭据" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="7">
+          <mxGeometry x="50" y="100" width="250" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="9" value="ATEVA 启动器 / CLI&#xa;启动时最多每日检查一次" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="7">
+          <mxGeometry x="400" y="90" width="270" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="10" value="更新控制器&#xa;notify / auto / managed&#xa;stable / beta" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;" vertex="1" parent="7">
+          <mxGeometry x="790" y="80" width="260" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="11" value="版本目录&#xa;current → 0.2.0&#xa;previous → 0.1.0&#xa;原子切换，可回滚" style="shape=cylinder3;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="7">
+          <mxGeometry x="1190" y="65" width="260" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="12" value="企业运行服务" style="swimlane;startSize=36;container=1;pointerEvents=0;rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry x="40" y="690" width="1510" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="13" value="员工 GitLab / npm 身份&#xa;或只读 Deploy Token" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="12">
+          <mxGeometry x="340" y="60" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="14" value="公司内网 LLM API&#xa;统一模型与权限策略" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;fillColor=#f8cecc;strokeColor=#b85450;fontStyle=1;" vertex="1" parent="12">
+          <mxGeometry x="890" y="60" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="20" value="触发" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="3" target="4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="21" value="npm publish" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.35;entryX=0;entryY=0.35;" edge="1" parent="1" source="4" target="5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="22" value="发布说明" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.65;entryX=0;entryY=0.5;" edge="1" parent="1" source="4" target="6">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="730" y="235" />
+              <mxPoint x="1370" y="235" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="23" value="首次安装 latest" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.25;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="5" target="8">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="870" y="295" />
+              <mxPoint x="210" y="295" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="24" value="版本检查与下载" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.75;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="5" target="10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="25" value="安装完成" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="8" target="9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="26" value="检查更新" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.4;entryX=0;entryY=0.4;" edge="1" parent="1" source="9" target="10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="27" value="校验后切换" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="10" target="11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="28" value="运行 current" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;exitX=1;exitY=0.8;entryX=0;entryY=0.8;" edge="1" parent="1" source="9" target="11">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="750" y="595" />
+              <mxPoint x="1190" y="595" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="29" value="读取包权限" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;exitX=0.35;exitY=0;entryX=0.35;entryY=1;" edge="1" parent="1" source="13" target="8">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="480" y="660" />
+              <mxPoint x="180" y="660" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="30" value="调用模型" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="9" target="14">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="575" y="660" />
+              <mxPoint x="1070" y="660" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

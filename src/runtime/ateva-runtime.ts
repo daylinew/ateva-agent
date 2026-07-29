@@ -26,6 +26,14 @@ import { formatControlledProjectRules, loadControlledProjectRules, type LoadedPr
 import { createAtevaResourcePolicy } from "./resource-policy.js";
 import { createAtevaContextRuntimeExtension } from "./context-runtime-extension.js";
 import { mapContextToolNames } from "./context-tools.js";
+import { createAtevaGoalPlanExtension } from "./goal-plan-extension.js";
+import {
+  ATEVA_GOAL_PLAN_ENTRY_TYPE,
+  applyGoalPlanMutation,
+  readGoalPlanState,
+  type AtevaGoalPlanMutation,
+  type AtevaGoalPlanState,
+} from "./goal-plan.js";
 import type {
   AtevaModelCatalog,
   AtevaModelInfo,
@@ -119,17 +127,21 @@ export class AtevaRuntimeFactory {
       throw error;
     }
 
-    const controlledProjectRules = await loadControlledProjectRules(
-      options.contextRoot ?? options.cwd,
-      options.profile.contextPolicy?.projectRules,
-    );
+    const isolated = options.resourcePolicyMode === "isolated";
+    const controlledProjectRules = isolated
+      ? []
+      : await loadControlledProjectRules(
+          options.contextRoot ?? options.cwd,
+          options.profile.contextPolicy?.projectRules,
+        );
     const resourcePolicy = createAtevaResourcePolicy({
       cwd: options.cwd,
       contextRoot: options.contextRoot ?? options.cwd,
       runtimeDir: paths.runtimeDir,
+      ...(options.resourcePolicyMode ? { mode: options.resourcePolicyMode } : {}),
     });
     const automaticVerificationExtension = createAutomaticCodeVerificationExtension({
-      enabled: config.automaticCodeVerification,
+      enabled: !isolated && config.automaticCodeVerification,
       profile: options.profile,
     });
     const resourceLoader = new DefaultResourceLoader({
@@ -139,13 +151,14 @@ export class AtevaRuntimeFactory {
       ...resourcePolicy,
       systemPrompt: buildAtevaSystemPrompt(options.profile, controlledProjectRules),
       extensionFactories: [
-        createAtevaContextRuntimeExtension({
+        ...(!isolated ? [createAtevaGoalPlanExtension()] : []),
+        ...(!isolated ? [createAtevaContextRuntimeExtension({
           config,
           cwd: options.cwd,
           artifactsDir: paths.artifactsDir,
           mcpConfigFile: paths.mcpFile,
           toolPolicy,
-        }),
+        })] : []),
         ...(automaticVerificationExtension ? [automaticVerificationExtension] : []),
       ],
     });
@@ -371,6 +384,21 @@ class AtevaSessionHandleImpl implements AtevaSessionHandle {
     } catch (error) {
       throw brandedRuntimeError(`could not set thinking level '${level}'`, error);
     }
+  }
+
+  getGoalPlanState(): AtevaGoalPlanState {
+    this.#assertActive();
+    return readGoalPlanState(this.#session.sessionManager.getBranch());
+  }
+
+  updateGoalPlan(mutation: AtevaGoalPlanMutation): AtevaGoalPlanState {
+    this.#assertActive();
+    const next = applyGoalPlanMutation(this.getGoalPlanState(), mutation);
+    this.#session.sessionManager.appendCustomEntry(
+      ATEVA_GOAL_PLAN_ENTRY_TYPE,
+      next,
+    );
+    return next;
   }
 
   async abort(): Promise<void> {

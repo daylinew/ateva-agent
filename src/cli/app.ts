@@ -20,6 +20,7 @@ import type {
   CreateAtevaSessionOptions,
   RunAgentOptions,
 } from "../runtime/types.js";
+import type { ReviewInputProvider } from "../review/types.js";
 import {
   SessionService,
   resolveProjectInfo,
@@ -50,6 +51,11 @@ import {
 } from "./interactive.js";
 import { runPiInteractive } from "./pi-interactive.js";
 import {
+  createProcessReviewInputProvider,
+  ReviewCliUsageError,
+  runReviewGroup,
+} from "./review.js";
+import {
   discoverWorkflows,
   parseWorkflowInputs,
   resolveWorkflow,
@@ -79,6 +85,7 @@ export interface CliDependencies {
   doctor?: (store: ConfigStore, registry: AgentRegistry) => Promise<DoctorReport>;
   interactive?: boolean;
   interactiveTerminal?: InteractiveTerminal;
+  reviewInputProvider?: ReviewInputProvider;
 }
 
 interface CliContext {
@@ -93,6 +100,7 @@ interface CliContext {
   runtime: CliRuntime;
   workflowRunner: WorkflowRunner;
   doctor: (store: ConfigStore, registry: AgentRegistry) => Promise<DoctorReport>;
+  reviewInputProvider?: ReviewInputProvider;
 }
 
 export async function runCli(
@@ -144,6 +152,14 @@ export async function runCli(
         return await runAgentGroup(args, context);
       case "workflow":
         return await runWorkflowGroup(args, context);
+      case "review":
+        return await runReviewGroup(args, {
+          ...context,
+          reviewRulesDir: context.store.paths.reviewRulesDir,
+          ...(context.reviewInputProvider
+            ? { inputProvider: context.reviewInputProvider }
+            : {}),
+        });
       case "task":
         return await runTaskGroup(args, context);
       case "session":
@@ -164,9 +180,11 @@ export async function runCli(
         throw new UsageError(`Unknown command: ${command}`);
     }
   } catch (error) {
-    const exitCode = error instanceof UsageError ? 2 : 1;
+    const exitCode = error instanceof UsageError || error instanceof ReviewCliUsageError ? 2 : 1;
     stderr.write(`ATEVA Agent: ${sanitizeUserFacingError(error)}\n`);
-    if (error instanceof UsageError) stderr.write(`Run '${BRAND.cliName} --help' for usage.\n`);
+    if (error instanceof UsageError || error instanceof ReviewCliUsageError) {
+      stderr.write(`Run '${BRAND.cliName} --help' for usage.\n`);
+    }
     return exitCode;
   }
 }
@@ -187,6 +205,7 @@ async function createContext(
   if (config.allowProjectAgents) {
     await registry.loadDirectory(join(cwd, ".ateva-agent", "agents"));
   }
+  const reviewInputProvider = dependencies.reviewInputProvider ?? createProcessReviewInputProvider();
   return {
     cwd,
     env,
@@ -199,6 +218,7 @@ async function createContext(
     runtime: dependencies.runtime ?? new AtevaRuntimeFactory(store),
     workflowRunner: dependencies.workflowRunner ?? runWorkflowWithEngine,
     doctor: dependencies.doctor ?? createDoctorReport,
+    ...(reviewInputProvider ? { reviewInputProvider } : {}),
   };
 }
 
@@ -1325,7 +1345,7 @@ export function helpText(): string {
       "  task list                    List durable long-running task journals\n  task show <run-id>           Inspect one durable task journal\n  task resume <run-id>         Resume an interrupted Harness task\n  workflow list                List available workflows",
       "  session list                 List all conversations across projects\n" +
         "  session --help               Show archive, restore, rename, and delete commands\n" +
-        "  task list                    List durable long-running task journals\n  task show <run-id>           Inspect one durable task journal\n  task resume <run-id>         Resume an interrupted Harness task\n  workflow list                List available workflows\n" +
+        "  task list                    List durable long-running task journals\n  task show <run-id>           Inspect one durable task journal\n  task resume <run-id>         Resume an interrupted Harness task\n  review --repo <url> --<rule> Review a GitLab repository\n  review validate <spec.md>    Validate a code ReviewSpec\n  review plan <spec.md>        Preview semantic units without a model\n  review run <spec.md>         Review a Git diff and enforce its gate\n  workflow list                List available workflows\n" +
         "  workflow runs               List persisted workflow runs\n" +
         "  workflow show <run-id>       Inspect one persisted workflow run\n" +
         "  workflow resume <run-id>     Resume from durable checkpoints",

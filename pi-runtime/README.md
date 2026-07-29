@@ -210,7 +210,9 @@ ateva-agent chat
 
 在真实终端中直接运行 `ateva-agent` 会先打开 ATEVA 会话中心；显式运行 `ateva-agent chat` 则直接进入当前工作目录的新对话。会话中心按项目与“无项目”范围汇总全部会话，宽终端显示项目、会话和详情三栏，窄终端自动使用单栏。聊天中输入 `/sessions` 可随时重新打开。
 
-TUI 支持多轮上下文、Markdown、工具调用卡片、Diff、会话树与历史恢复。常用内置命令包括 `/model [search]`、`/settings`、`/session`、`/new`、`/resume`、`/tree`、`/compact`、`/hotkeys` 和 `/quit`；ATEVA Inline Extension 另外提供 `/sessions`、`/agents`、`/agent [id]`、`/workflows`、`/workflow [name] [key=value ...]`、`/workflow-history`。
+TUI 支持多轮上下文、Markdown、工具调用卡片、Diff、会话树与历史恢复。常用内置命令包括 `/model [search]`、`/settings`、`/session`、`/new`、`/resume`、`/tree`、`/compact`、`/hotkeys` 和 `/quit`；ATEVA Inline Extension 另外提供 `/goal`、`/plan`、`/skills`、`/mcp`、`/sessions`、`/agents`、`/agent [id]`、`/workflows`、`/workflow [name] [key=value ...]`、`/workflow-history`。
+
+`/goal <目标>` 会把目标作为会话状态持久化；`/plan` 为当前目标生成结构化计划，`/plan show` 查看，`/plan clear` 清理，`/plan set 步骤一 | 步骤二` 可手工设置。模型通过 `ateva_update_plan` 更新步骤状态，同一时间最多一个步骤为 `in_progress`，所有步骤完成后才能 `/goal complete`。Skill 可用 `/skills [search]` 查看，并通过 `/skill:<name> [args]` 显式调用；`/mcp` 列出代理状态与服务器，`/mcp search <query>`、`/mcp schema <server> [tool]` 和 `/mcp auth-check <server>` 用于按需发现。
 
 `/model` 每次打开都会热刷新 `models.json`，且只显示该文件明确允许的模型；切换后保留当前会话上下文，并把 provider/model 保存为后续会话的默认值。Agent 运行时按 `Esc` 可中断；编辑器为空时按 `Ctrl+D` 退出，`Ctrl+C` 用于清空编辑器，连续两次 `Ctrl+C` 也可退出。`Ctrl+L` 打开模型选择器，`Ctrl+P`/`Shift+Ctrl+P` 循环模型，`Shift+Tab` 循环 thinking level，完整快捷键以 `/hotkeys` 的当前运行时显示为准。
 
@@ -260,7 +262,40 @@ Get-Content .\task.md | ateva-agent run
 ateva-agent run --json "只读分析诊断模块"
 ```
 
-### 4. 使用专用 Agent
+### 4. 对 GitLab 远程仓库执行代码评审
+
+ATEVA Agent 只负责代码评审，不创建或管理 CI Pipeline、Runner、Webhook 或合并策略。它既可以由工程师直接运行，也可以作为普通命令被 GitLab Runner、Jenkins 等外部系统调用。
+
+工程师只需在 Markdown 中写评审范围、检查重点和报告要求，不需要填写 `apiVersion`、并发数、分片大小或 Gate 等技术字段。ATEVA Agent 会采用产品默认值并把整份规则交给评审 Agent 执行；YAML frontmatter 仅作为高级可选配置保留。
+
+把规则文件放入统一规则目录。查看当前目录：
+
+```powershell
+ateva-agent review rules
+```
+
+默认规则目录是 `<ATEVA_AGENT_HOME>\review-rules`；Windows 默认位置为 `%LOCALAPPDATA%\ATEVA Agent\review-rules`。例如放入 `peps.md` 后，可以直接运行：
+
+```powershell
+ateva-agent review --repo https://git.example.com/team/ecu-app.git --peps --branch release/2026.07
+```
+
+`--peps` 会解析为规则目录中的 `peps.md`。也可以使用显式形式 `--rule peps`，或通过 `--spec D:\rules\peps.md` 临时选择任意规则文件。设置 `ATEVA_REVIEW_RULES_DIR` 可以覆盖统一规则目录。
+
+用户不需要提前克隆或拉取仓库。CLI 会使用本机已经配置的 GitLab HTTPS 凭据或 SSH Key，在临时目录中浅层获取所选分支的必要版本，默认评审 `HEAD~1..HEAD`，完成后清理临时目录。代码评审仍然需要获取受限的 diff 和必要源码上下文；“不需要拉代码”指不需要用户手工维护本地工作副本。
+
+报告默认写入命令执行目录的 `.ateva-review`。需要指定基线时追加 `--base <ref>`；需要在 Runner 中禁用交互输入时追加 `--ci`。Runner 仍然只是执行同一条 `ateva-agent review` 命令，CI 生命周期不属于 ATEVA Agent。
+
+需要调试规则或预览本地 Git 工作树的评审范围时，仍可使用底层命令：
+
+```powershell
+ateva-agent review validate .\review-spec.md
+ateva-agent review plan .\review-spec.md --base <base-sha> --head <head-sha>
+ateva-agent review run .\review-spec.md --base <base-sha> --head <head-sha>
+```
+
+`review plan` 只做本地 Git 分析，不调用模型。完整 ReviewSpec 配置说明见 [代码评审文档](docs/code-review-ci.md)，汽车电子嵌入式 C 的可编辑模板见 [examples/reviews/automotive-embedded-c.md](examples/reviews/automotive-embedded-c.md)。
+### 5. 使用专用 Agent
 
 ```powershell
 ateva-agent agent list

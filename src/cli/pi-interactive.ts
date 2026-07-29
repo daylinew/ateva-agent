@@ -24,6 +24,7 @@ import { loadControlledProjectRules } from "../runtime/context-policy.js";
 import { createAtevaResourcePolicy } from "../runtime/resource-policy.js";
 import { createAtevaContextRuntimeExtension } from "../runtime/context-runtime-extension.js";
 import { mapContextToolNames } from "../runtime/context-tools.js";
+import { createAtevaGoalPlanExtension } from "../runtime/goal-plan-extension.js";
 import {
   AtevaRuntimeFactory,
   buildAtevaSystemPrompt,
@@ -211,7 +212,11 @@ function createRuntimeFactory(
       resourceLoaderOptions: {
         ...resourcePolicy,
         systemPrompt: buildAtevaSystemPrompt(profile, projectRules),
-        extensionFactories: [atevaExtension, contextRuntimeExtension],
+        extensionFactories: [
+          atevaExtension,
+          createAtevaGoalPlanExtension(),
+          contextRuntimeExtension,
+        ],
       },
     });
     const created = await createAgentSessionFromServices({

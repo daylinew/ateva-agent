@@ -80,27 +80,38 @@ export class AtevaHarnessSupervisor {
     watchdog.unref();
     duration.unref();
 
+    let acceptActivity = true;
+    const execution = Promise.resolve().then(async () => await input.execute({
+      runId,
+      signal: controller.signal,
+      activity: (type, data) => {
+        if (!acceptActivity || controller.signal.aborted) return;
+        lastActivity = Date.now();
+        this.store.appendEvent(runId, type, data);
+      },
+      checkpoint: (value) => {
+        if (!acceptActivity || controller.signal.aborted) return;
+        lastActivity = Date.now();
+        this.store.checkpoint(runId, value);
+      },
+    }));
+    const aborted = waitForAbort(controller.signal, () =>
+      terminal ?? new HarnessSupervisorError("cancelled", "Execution was cancelled."));
+
     try {
-      const result = await input.execute({
-        runId,
-        signal: controller.signal,
-        activity: (type, data) => {
-          lastActivity = Date.now();
-          this.store.appendEvent(runId, type, data);
-        },
-        checkpoint: (value) => {
-          lastActivity = Date.now();
-          this.store.checkpoint(runId, value);
-        },
-      });
+      const result = await Promise.race([execution, aborted.promise]);
       if (terminal) throw terminal;
+      acceptActivity = false;
       this.store.finish(runId, "succeeded", { result });
       return { runId, result };
     } catch (error) {
+      acceptActivity = false;
       const failure = terminal ?? normalizeFailure(error, input.signal);
       this.store.finish(runId, failure.status, { error: failure.message });
       throw failure;
     } finally {
+      acceptActivity = false;
+      aborted.dispose();
       clearInterval(heartbeat);
       clearInterval(watchdog);
       clearTimeout(duration);
@@ -117,4 +128,20 @@ function normalizeFailure(error: unknown, parentSignal: AbortSignal | undefined)
     return new HarnessSupervisorError("guarded", message, { cause: error });
   }
   return new HarnessSupervisorError("failed", message, { cause: error });
+}
+
+function waitForAbort(
+  signal: AbortSignal,
+  reason: () => HarnessSupervisorError,
+): { promise: Promise<never>; dispose(): void } {
+  let listener = (): void => {};
+  const promise = new Promise<never>((_resolve, reject) => {
+    listener = () => reject(reason());
+    if (signal.aborted) listener();
+    else signal.addEventListener("abort", listener, { once: true });
+  });
+  return {
+    promise,
+    dispose: () => signal.removeEventListener("abort", listener),
+  };
 }

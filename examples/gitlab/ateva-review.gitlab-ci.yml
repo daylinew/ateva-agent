@@ -1,0 +1,26 @@
+stages:
+  - review
+
+ateva_code_review:
+  stage: review
+  variables:
+    GIT_DEPTH: "0"
+    ATEVA_AGENT_CLI: "/opt/ateva-agent/dist/cli/index.js"
+    # Replace with the trusted ReviewSpec maintained for this ECU/project.
+    ATEVA_REVIEW_SPEC: "/opt/ateva-agent/examples/reviews/automotive-embedded-c.md"
+    ATEVA_REVIEW_OUTPUT_DIR: ".ateva-review"
+    ATEVA_REVIEW_MODEL: "apiyi/gpt-5.6-sol"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  script:
+    - node /opt/ateva-agent/scripts/run-review-ci.mjs
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - .ateva-review/review-report.json
+      - .ateva-review/review-report.md
+      - .ateva-review/gl-code-quality-report.json
+      - .ateva-review/coverage.json
+    reports:
+      codequality: .ateva-review/gl-code-quality-report.json

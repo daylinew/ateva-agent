@@ -47,4 +47,49 @@ describe("execution run durability", () => {
     expect(store.get("stale")?.status).toBe("interrupted");
     store.close();
   });
+
+  it("returns at the duration limit when an execution ignores its abort signal", async () => {
+    const root = await mkdtemp(join(tmpdir(), "ateva-harness-timeout-"));
+    roots.push(root);
+    const store = new ExecutionRunStore(join(root, "runs.sqlite"));
+    const supervisor = new AtevaHarnessSupervisor(store);
+    let executionSignal: AbortSignal | undefined;
+
+    const run = supervisor.run({
+      id: "stuck-run",
+      kind: "test",
+      cwd: root,
+      request: { task: "never settles" },
+      policy: { heartbeatIntervalMs: 5, watchdogTimeoutMs: 1_000, maxDurationMs: 20 },
+      execute: async (context) => {
+        executionSignal = context.signal;
+        await new Promise<never>(() => undefined);
+      },
+    });
+
+    await expect(settlesWithin(run)).rejects.toThrow(
+      "Execution exceeded its 20ms duration budget.",
+    );
+    expect(executionSignal?.aborted).toBe(true);
+    expect(store.get("stuck-run")).toMatchObject({
+      status: "timed_out",
+      error: "Execution exceeded its 20ms duration budget.",
+    });
+    store.close();
+  });
 });
+
+async function settlesWithin<T>(promise: Promise<T>, timeoutMs = 1_000): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`Promise did not settle within ${timeoutMs}ms.`)),
+      timeoutMs,
+    );
+  });
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
