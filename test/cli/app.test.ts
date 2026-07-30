@@ -36,7 +36,7 @@ describe("ATEVA Agent CLI", () => {
 
     const version = capture();
     expect(await runCli(["--version"], version.dependencies)).toBe(0);
-    expect(version.stdout.text).toBe("ateva-agent 0.1.0\n");
+    expect(version.stdout.text).toBe("ateva-agent 0.1.1\n");
   });
 
   it("initializes and shows configuration under the ATEVA Agent home", async () => {

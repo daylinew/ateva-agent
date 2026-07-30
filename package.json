@@ -1,6 +1,6 @@
 {
   "name": "ateva-agent",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "ATEVA Agent - enterprise coding agent for automotive software teams",
   "type": "module",
   "private": true,

@@ -3,7 +3,7 @@ export const BRAND = Object.freeze({
   cliName: "ateva-agent",
   applicationId: "com.ateva.agent",
   configEnv: "ATEVA_AGENT_HOME",
-  version: "0.1.0",
+  version: "0.1.1",
 });
 
 export const ATEVA_API_VERSION = "ateva-agent/v1" as const;

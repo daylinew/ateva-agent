@@ -33,7 +33,7 @@ describe("AtevaUpdateService", () => {
 
     const check = await service.check();
     expect(check).toMatchObject({
-      currentVersion: "0.1.0",
+      currentVersion: "0.1.1",
       latestVersion: "0.2.0",
       updateAvailable: true,
       sha256,
@@ -48,10 +48,10 @@ describe("AtevaUpdateService", () => {
     const installer = vi.fn(async () => undefined);
     const fetch = vi.fn(async () => new Response(JSON.stringify({
       product: "ateva-agent",
-      version: "0.1.0",
+      version: "0.1.1",
       platform: "win-x64",
       archive: {
-        file: "ateva-agent-0.1.0-win-x64.zip",
+        file: "ateva-agent-0.1.1-win-x64.zip",
         sha256,
       },
     }), { status: 200 }));

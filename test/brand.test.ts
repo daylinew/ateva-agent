@@ -6,7 +6,7 @@ describe("ATEVA Agent brand", () => {
   it("exposes only the product identity used by clients", () => {
     expect(BRAND.productName).toBe("ATEVA Agent");
     expect(BRAND.cliName).toBe("ateva-agent");
-    expect(brandedUserAgent()).toBe("ateva-agent/0.1.0");
+    expect(brandedUserAgent()).toBe("ateva-agent/0.1.1");
   });
 });
 

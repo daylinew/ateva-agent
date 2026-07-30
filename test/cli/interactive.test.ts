@@ -85,7 +85,7 @@ describe("ATEVA Agent interactive CLI", () => {
 
     expect(runtime.createCalls).toHaveLength(1);
     expect(runtime.sessions[0]?.prompts).toEqual(["hello"]);
-    expect(execution.stdout.text).toContain("ATEVA Agent 0.1.0 — interactive coding agent");
+    expect(execution.stdout.text).toContain("ATEVA Agent 0.1.1 — interactive coding agent");
     expect(execution.stdout.text).toContain("Goodbye from ATEVA Agent.");
   });
 
