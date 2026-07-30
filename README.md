@@ -1,16 +1,25 @@
 # ATEVA Agent
 
-ATEVA Agent 是面向嵌入式汽车软件团队的企业编码智能体。第一阶段提供本地 CLI、代码理解与修改、构建测试、代码审查、隔离 Subagent，以及可声明的 Workflow。所有用户可见命令、配置目录、事件命名和 Agent 身份均使用 **ATEVA Agent** 品牌。
+ATEVA Agent 是面向嵌入式汽车软件团队的企业编码智能体。当前稳定版本为 **v0.1.1（2026-07-30）**，提供本地 CLI、代码理解与修改、构建测试、Git/SVN 代码审查、隔离 Subagent，以及可声明和恢复的 Workflow。所有用户可见命令、配置目录、事件命名和 Agent 身份均使用 **ATEVA Agent** 品牌。
 
-> 当前仓库是第一阶段 MVP。它适合在受控开发环境中试用，不是功能安全工具，也不能替代 MISRA 静态分析器、编译器诊断、测试、评审签字或 ISO 26262 / ASPICE 过程证据。
+> 当前仓库仍是第一阶段 MVP，适合在受控开发环境中试用。v0.1.1 新增 SVN 远程仓库评审、自包含 HTML 报告和 Windows 内置 `rg`/`fd` 工具；它不是功能安全工具，也不能替代 MISRA 静态分析器、编译器诊断、测试、评审签字或 ISO 26262 / ASPICE 过程证据。
 
-## 第一阶段能力
+## 当前进展
+
+- 核心 CLI/TUI、会话管理、模型严格白名单、Agent Profile、Subagent、Workflow、ACP、LSP 和自动代码验证已经可用。
+- 长任务与 Workflow 已具备 SQLite 检查点、心跳/watchdog、显式副作用确认和中断后续跑；TUI 可图形化浏览 Workflow 历史。
+- 代码评审已覆盖本地 Git Diff，以及无需预建工作副本的 Git/SVN 远程仓库；支持简化 Markdown 规则、确定性 Gate、Markdown/JSONL 和可选自包含 HTML 报告。
+- 工具治理已具备统一 Allow/Ask/Deny 策略、命令链分段检查、工作区路径边界和可选 Docker/Podman Shell 隔离。
+- 企业 WebUI、VS Code 扩展、远程执行器、网络出口治理、持久 Workflow 产物和审批节点尚未交付，详见文末路线图。
+
+## 已交付能力
 
 - `ateva-agent` 独立品牌 CLI 与 `ateva.*` 事件命名空间
 - 连接公网或本地 LLM API，并以 `models.json` 严格白名单选择 provider、model 和 thinking level
 - 代码库检索、读取、编辑、命令执行、构建与测试
 - ACP v1 stdio Agent 接口，可被支持 ACP 的编辑器或客户端启动
 - LSP 3.18 客户端与只读 Agent 工具，可查询诊断、定义、引用和 Hover
+- 本地 Git Diff 与 Git/SVN 远程仓库代码审查，可输出 Markdown、JSONL 和自包含 HTML 报告
 - 通用代码审查，以及嵌入式 C/C++、RTOS、AUTOSAR、CAN、UDS 关注项审查
 - 内置 `coder`、`scout`、`planner`、`worker`、`reviewer`、`automotive-reviewer`、`verifier` 七个 Agent Profile
 - Subagent `single`、`parallel`、`chain` 三种编排模式，支持结构化任务包并兼容旧 `task` 字符串
@@ -19,6 +28,7 @@ ATEVA Agent 是面向嵌入式汽车软件团队的企业编码智能体。第�
 - 长任务 Harness：24 小时默认预算、心跳租约、watchdog、四类死循环保护和进程重启恢复
 - Shell 命令链逐段 Allow/Ask/Deny，以及可选 Docker/Podman shell sandbox
 - Workflow 历史图形化 TUI、安装脚本、显式产品更新和多 Provider soak/真实 TTY 测试工具
+- Windows 便携包内置 `rg`/`fd`，不要求员工预装代码搜索工具
 - 用户级与项目级 Agent/Workflow 发现，以及 JSON/JSONL 输出
 - 会话、凭据、模型和工作流全部存放在 ATEVA Agent 自有目录
 
@@ -136,6 +146,17 @@ Remove-Item Env:OPENAI_API_KEY
 | `google` | `GEMINI_API_KEY` |
 | `azure-openai-responses` | `AZURE_OPENAI_API_KEY`，并按企业 Azure 配置补充 endpoint 等变量 |
 
+截至 **2026-07-30**，本文模型示例已按厂商官方资料更新。示例只用于说明配置格式，不代表企业已经完成供应商、区域、成本或数据合规审批：
+
+| 场景 | 当前示例模型 | 官方资料 |
+|---|---|---|
+| OpenAI 旗舰能力 | `gpt-5.6-sol` | [OpenAI GPT-5.6 模型指南](https://developers.openai.com/api/docs/guides/latest-model) |
+| Anthropic 速度与能力平衡 | `claude-sonnet-5` | [Anthropic 模型概览](https://platform.claude.com/docs/en/about-claude/models/overview) |
+| Google 稳定 Flash | `gemini-3.6-flash` | [Gemini 模型列表](https://ai.google.dev/gemini-api/docs/models) |
+| 本地/私有化编码 | `Qwen/Qwen3-Coder-Next` | [Qwen3-Coder-Next 模型卡](https://huggingface.co/Qwen/Qwen3-Coder-Next) |
+
+模型 ID 和可用区域会继续变化。实际启用前应再次检查厂商文档，并运行 `ateva-agent model list --all` 确认当前 ATEVA 运行时的内置元数据；尚未进入内置目录的模型必须通过 `models` 数组补齐并复核上下文、输出上限和推理能力。
+
 ATEVA Agent 把数据目录中的 `models.json` 作为严格模型白名单。只有在 `providers.<provider>.models[]` 中定义，或在内置 Provider 的 `providers.<provider>.modelOverrides` 中按模型 ID 明确声明的模型，才会出现在 `/model`、`ateva-agent model list` 和运行时解析中。未在白名单中声明的内置模型不会因为已设置 API Key 或 Provider 环境变量而自动显示；Provider 只配置 `baseUrl`、`apiKey`、`headers` 或 `compat`，但没有列出 `models` 或 `modelOverrides` 时，该 Provider 不提供任何可选模型。
 
 交互会话已经运行时也可以修改 `models.json`：关闭当前选择器后再次执行 `/model`，模型注册表会在同一会话内重新读取文件，不需要重启 CLI。文件缺失或白名单为空时不会回退到内置模型目录，而是返回空列表并提示没有已配置或可用的模型；JSON 无效或不符合 Schema 时同样保持空目录，启动诊断和模型选择器会显示具体解析或字段错误。修正文件后重新打开 `/model` 即可恢复。`ateva-agent model list --all` 遵循相同策略。
@@ -151,10 +172,10 @@ ATEVA Agent 把数据目录中的 `models.json` 作为严格模型白名单。�
       "apiKey": "local-no-auth",
       "models": [
         {
-          "id": "qwen2.5-coder-32b-instruct",
-          "name": "ATEVA Local Coder",
-          "contextWindow": 32768,
-          "maxTokens": 8192,
+          "id": "Qwen/Qwen3-Coder-Next",
+          "name": "Qwen3-Coder-Next",
+          "contextWindow": 262144,
+          "maxTokens": 65536,
           "reasoning": false
         }
       ]
@@ -170,22 +191,27 @@ ATEVA Agent 把数据目录中的 `models.json` 作为严格模型白名单。�
 ```json
 {
   "providers": {
+    "openai": {
+      "modelOverrides": {
+        "gpt-5.6-sol": {}
+      }
+    },
     "anthropic": {
       "modelOverrides": {
-        "claude-sonnet-4-5": {}
+        "claude-sonnet-5": {}
       }
     }
   }
 }
 ```
 
-仅设置 `ANTHROPIC_API_KEY` 不会让其他 Claude 模型出现。对于不在内置目录中的 OpenAI-compatible、DeepSeek 或企业网关模型，应使用前一示例的 `models` 数组逐个声明模型 ID。
+仅设置 `OPENAI_API_KEY` 或 `ANTHROPIC_API_KEY` 不会让其他模型出现。空 `modelOverrides` 也只适用于当前运行时已包含元数据的模型；如果厂商刚发布的新模型尚未进入内置目录，应使用前一示例的 `models` 数组逐个声明并填写经过核对的元数据。
 
 在会话中打开模型选择器。直接输入文字会进行模糊搜索，使用方向键移动，按 `Enter` 选择，按 `Esc` 或 `Ctrl+C` 取消；也可以用 `Ctrl+L` 直接打开选择器。如果打开选择器后才修改 `models.json`，先取消并再次执行 `/model` 即可重新加载：
 
 ```text
 /model ateva-local
-→ qwen2.5-coder-32b-instruct [ateva-local]
+→ Qwen/Qwen3-Coder-Next [ateva-local]
 ```
 
 选择成功后会保留当前对话上下文，并同时更新交互设置与 ATEVA `config.json` 的默认模型；如果 ATEVA 默认配置保存失败，TUI 会显示警告。若旧 `config.json` 指向了已从白名单移除的模型，启动时会改用当前实际可用模型并修复默认路由，而不会重新启用旧模型。`config.json` 中对应的默认值会更新为：
@@ -193,9 +219,11 @@ ATEVA Agent 把数据目录中的 `models.json` 作为严格模型白名单。�
 ```json
 {
   "provider": "ateva-local",
-  "model": "ateva-local/qwen2.5-coder-32b-instruct"
+  "model": "ateva-local/Qwen/Qwen3-Coder-Next"
 }
 ```
+
+本地推理服务暴露的模型 ID 可能因 vLLM、SGLang、Ollama 或企业网关的启动参数而不同；`models[].id` 必须与服务实际接受的 `model` 值一致。
 
 `ATEVA_AGENT_API_KEY` 可作为 `chat`、`run`、`agent run`、Workflow 和 Subagent 的进程内临时覆盖；生产环境仍建议使用供应商标准变量或企业密钥代理。避免在共享终端使用命令行明文参数传递密钥，因为命令历史和进程列表可能泄露它。完整建议见[安全指南](docs/security.md)。
 
@@ -434,7 +462,7 @@ metadata:
   displayName: ECU Scout
 spec:
   description: 只读定位嵌入式 ECU 代码入口、调用链和影响面
-  model: ateva-local/qwen2.5-coder-32b-instruct
+  model: ateva-local/Qwen/Qwen3-Coder-Next
   systemPrompt: |
     你是 ATEVA Agent 的 ECU 代码侦察 Subagent。
     只读分析代码，返回文件、符号、调用链和测试位置；不要修改文件。
@@ -453,7 +481,7 @@ metadata:
   displayName: ECU Reviewer
 spec:
   description: 只读审查嵌入式汽车软件缺陷、回归与验证缺口
-  model: anthropic/claude-sonnet-4-5
+  model: anthropic/claude-sonnet-5
   systemPrompt: |
     你是 ATEVA Agent 的嵌入式汽车代码审查 Subagent。
     只报告有代码证据的问题，给出严重级别、文件位置、影响和最小修复建议。
@@ -659,15 +687,15 @@ npm run check
 - 对不可信仓库、无人值守任务和高风险改动，应使用容器/VM/受管执行器、只读挂载、短期凭据、网络出口白名单和人工 Diff 审批。
 - LLM 审查是辅助证据，不构成功能安全、网络安全、MISRA、AUTOSAR 或法规符合性结论。
 
-## 第二阶段计划
+## 后续路线图（2026-07-30 更新）
 
 - VS Code 扩展：会话侧栏、上下文选择、Diff 预览、逐块批准
 - 企业 WebUI：任务、Workflow、Agent、审计与用量视图
 - GitLab 集成：Issue/Commit/MR 上下文、Draft MR、评审意见与流水线状态
-- 企业权限策略：命令白名单、目录边界、网络出口、密钥代理、审批与审计
-- 容器/远程执行沙箱，以及嵌入式工具链镜像
+- 企业治理补齐：在现有工具/命令 Allow/Ask/Deny 与目录边界之上，增加网络出口、密钥代理、集中审批与审计
+- 执行隔离增强：在现有 Docker/Podman Shell 隔离之上，增加远程执行器、微虚机、CPU/磁盘配额和嵌入式工具链镜像
 - 汽车领域知识包：AUTOSAR Classic、MCAL、诊断、CAN/LIN/Ethernet、MISRA 规则映射
-- Workflow 可视化设计、持久产物、断点续跑和审批节点
+- Workflow 增强：在现有图形化历史、SQLite 检查点和安全续跑之上，增加可视化设计、持久产物和审批节点
 - 模型网关、脱敏/DLP、成本配额和供应商路由
 
 ## 许可证与第三方
