@@ -1,6 +1,7 @@
 export { planReviewUnits } from "./planner.js";
 export type { ReviewPlanOptions } from "./planner.js";
-export type { RenderReviewMarkdownOptions } from "./report.js";
+export { renderReviewHtml } from "./html-report.js";
+export type { RenderReviewHtmlOptions } from "./html-report.js";
 export {
   evaluateReviewGate,
   parseReviewCandidate,
@@ -9,6 +10,7 @@ export {
   validateReviewCandidate,
 } from "./report.js";
 export { runCodeReview } from "./runner.js";
+export type { RenderReviewMarkdownOptions } from "./report.js";
 export { confirmedFindings, parseReviewVerification } from "./verifier.js";
 export type { ReviewVerificationResult } from "./verifier.js";
 export type { ReviewRuntime, RunCodeReviewOptions } from "./runner.js";

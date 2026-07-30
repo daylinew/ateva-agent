@@ -11,6 +11,7 @@ import {
   reviewSpecDocumentSchema,
   type LoadedReviewSpec,
   type ReviewInputProvider,
+  type ReviewOutputFormat,
 } from "./types.js";
 
 const FRONTMATTER = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)([\s\S]*)$/u;
@@ -37,6 +38,13 @@ export function parseReviewSpec(text: string, sourcePath = "<memory>"): LoadedRe
     throw new Error(`Invalid ReviewSpec YAML in ${sourcePath}: ${errorMessage(error)}`);
   }
 
+  const lightweight = parseLightweightRuleMetadata(raw, sourcePath);
+  if (lightweight) {
+    return parsePlainMarkdownSpec(body, sourcePath, {
+      ...lightweight,
+      digestSource: text,
+    });
+  }
   try {
     const document = reviewSpecDocumentSchema.parse(raw);
     return {
@@ -56,16 +64,27 @@ export function parseReviewSpec(text: string, sourcePath = "<memory>"): LoadedRe
   }
 }
 
-function parsePlainMarkdownSpec(text: string, sourcePath: string): LoadedReviewSpec {
-  const body = text.trim();
+function parsePlainMarkdownSpec(
+  text: string,
+  sourcePath: string,
+  metadata: {
+    readonly name?: string;
+    readonly description?: string;
+    readonly digestSource?: string;
+  } = {},
+): LoadedReviewSpec {
+  const markdownBody = text.trim();
+  const body = metadata.description
+    ? `${metadata.description}\n\n${markdownBody}`
+    : markdownBody;
   if (!body) throw new Error(`ReviewSpec ${sourcePath} must include review instructions.`);
-  const title = firstMarkdownHeading(body) ?? inferredRuleName(sourcePath);
+  const title = firstMarkdownHeading(markdownBody) ?? metadata.name ?? inferredRuleName(sourcePath);
   const language = /[\u3400-\u9fff]/u.test(body) ? "zh-CN" : "en-US";
   const document = reviewSpecDocumentSchema.parse({
     apiVersion: REVIEW_API_VERSION,
     kind: REVIEW_KIND,
     metadata: {
-      name: inferredRuleName(sourcePath),
+      name: metadata.name ?? inferredRuleName(sourcePath),
       title,
     },
     spec: {
@@ -75,7 +94,7 @@ function parsePlainMarkdownSpec(text: string, sourcePath: string): LoadedReviewS
         contentGuidance: language === "zh-CN"
           ? "遵循规则文档中的评审重点和报告要求，使用简体中文，保持内容简洁。"
           : "Follow the review and report requirements in the rule document. Keep the response concise.",
-        outputs: ["json", "markdown", "coverage"],
+        outputs: inferPlainMarkdownOutputs(body),
         markdownSections: [
           "summary",
           "findings",
@@ -92,8 +111,60 @@ function parsePlainMarkdownSpec(text: string, sourcePath: string): LoadedReviewS
     sourcePath,
     body,
     document,
-    digest: createHash("sha256").update(text, "utf8").digest("hex"),
+    digest: createHash("sha256").update(metadata.digestSource ?? text, "utf8").digest("hex"),
   };
+}
+
+function parseLightweightRuleMetadata(
+  raw: unknown,
+  sourcePath: string,
+): {
+  readonly name?: string;
+  readonly description?: string;
+} | undefined {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const record = raw as Record<string, unknown>;
+  const keys = Object.keys(record);
+  if (
+    keys.length === 0 ||
+    !keys.every((key) => key === "name" || key === "description")
+  ) {
+    return undefined;
+  }
+
+  const name = record.name;
+  if (
+    name !== undefined &&
+    (typeof name !== "string" || !/^[a-z][a-z0-9-]{1,63}$/u.test(name))
+  ) {
+    throw new Error(
+      `Invalid lightweight review rule ${sourcePath}: name must use lowercase letters, numbers, and hyphens.`,
+    );
+  }
+  const description = record.description;
+  if (
+    description !== undefined &&
+    (typeof description !== "string" || !description.trim() || description.length > 4_000)
+  ) {
+    throw new Error(
+      `Invalid lightweight review rule ${sourcePath}: description must be a non-empty string up to 4000 characters.`,
+    );
+  }
+  return {
+    ...(typeof name === "string" ? { name } : {}),
+    ...(typeof description === "string" ? { description: description.trim() } : {}),
+  };
+}
+
+function inferPlainMarkdownOutputs(body: string): readonly ReviewOutputFormat[] {
+  const outputs: ReviewOutputFormat[] = ["json", "markdown"];
+  const requestsHtml = /(?:\bhtml\b\s*(?:格式|版|报告)?|网页(?:版)?报告)/iu.test(body);
+  const rejectsHtml =
+    /(?:不需要|无需|无须|不要|禁止)(?:生成|输出|提供)?[^。\n]{0,16}(?:\bhtml\b|网页(?:版)?报告)/iu
+      .test(body);
+  if (requestsHtml && !rejectsHtml) outputs.push("html");
+  outputs.push("coverage");
+  return outputs;
 }
 
 function firstMarkdownHeading(text: string): string | undefined {

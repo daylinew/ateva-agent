@@ -12,6 +12,7 @@ import { runCodeReview } from "../review/runner.js";
 import { collectGitReviewSource } from "../review/source.js";
 import { loadReviewSpec } from "../review/spec.js";
 import type { ReviewInputProvider, ReviewProgressEvent } from "../review/types.js";
+import { isSvnRepositoryUrl, prepareSvnReviewRepository } from "./svn-review.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -77,42 +78,74 @@ async function reviewRemoteRepository(
   const loaded = await loadReviewSpec(specPath);
   const outputDirectory = resolve(context.cwd, parsed.outputDir ?? ".ateva-review");
   const language = loaded.document.spec.report.language;
+  const repositoryKind = parsed.vcs ?? (isSvnRepositoryUrl(parsed.repository) ? "svn" : "git");
+  if (repositoryKind === "svn" && parsed.branch) {
+    throw new ReviewCliUsageError(
+      "SVN review does not accept --branch; include trunk, branch, or tag in the SVN URL.",
+    );
+  }
 
   if (!parsed.json) {
     context.stdout.write(renderRemoteReviewHeader({
       language,
       repository: parsed.repository,
+      repositoryKind,
       ...(parsed.branch ? { branch: parsed.branch } : {}),
-      base: parsed.base ?? "HEAD~1",
+      base: parsed.base ?? (repositoryKind === "svn" ? "previous path revision" : "HEAD~1"),
       ruleTitle: loaded.document.metadata.title ?? loaded.document.metadata.name,
       rulePath: specPath,
       outputDirectory,
     }));
-    context.stdout.write(language === "zh-CN" ? "正在获取仓库代码...\n" : "Fetching repository...\n");
+    context.stdout.write(
+      language === "zh-CN"
+        ? repositoryKind === "svn"
+          ? "正在获取 SVN 仓库代码...\n"
+          : "正在获取仓库代码...\n"
+        : repositoryKind === "svn"
+          ? "Fetching SVN repository...\n"
+          : "Fetching repository...\n",
+    );
   }
 
   const temporaryDirectory = await mkdtemp(join(tmpdir(), "ateva-review-"));
   const checkoutDirectory = join(temporaryDirectory, "repository");
   try {
-    await cloneReviewRepository({
-      repository: parsed.repository,
-      checkoutDirectory,
-      ...(parsed.branch ? { branch: parsed.branch } : {}),
-      shallow: parsed.base === undefined,
-    });
+    const svnReview = repositoryKind === "svn"
+      ? await prepareSvnReviewRepository({
+          repository: parsed.repository,
+          checkoutDirectory,
+          ...(parsed.base ? { base: parsed.base } : {}),
+          env: context.env,
+        })
+      : undefined;
+    if (repositoryKind === "git") {
+      await cloneReviewRepository({
+        repository: parsed.repository,
+        checkoutDirectory,
+        ...(parsed.branch ? { branch: parsed.branch } : {}),
+        shallow: parsed.base === undefined,
+      });
+    }
     if (!parsed.json) {
       context.stdout.write(language === "zh-CN"
         ? "仓库代码获取完成，正在分析评审范围...\n"
         : "Repository ready. Analyzing review scope...\n");
+      if (svnReview) {
+        context.stdout.write(
+          language === "zh-CN"
+            ? `SVN 修订：r${svnReview.baseRevision} → r${svnReview.headRevision}\n`
+            : `SVN revisions: r${svnReview.baseRevision} -> r${svnReview.headRevision}\n`,
+        );
+      }
     }
     const runArgs = [
       specPath,
       "--cwd",
       checkoutDirectory,
       "--base",
-      parsed.base ?? "HEAD~1",
+      svnReview?.baseRef ?? parsed.base ?? "HEAD~1",
       "--head",
-      "HEAD",
+      svnReview?.headRef ?? "HEAD",
       "--output-dir",
       outputDirectory,
       ...(parsed.provider ? ["--provider", parsed.provider] : []),
@@ -121,7 +154,17 @@ async function reviewRemoteRepository(
       ...(parsed.ci ? ["--ci"] : []),
       ...(parsed.json ? ["--json"] : []),
     ];
-    return await executeReview(runArgs, context);
+    return await executeReview(
+      runArgs,
+      context,
+      svnReview
+        ? {
+            repository: safeRepositoryDisplay(parsed.repository),
+            base: `r${svnReview.baseRevision}`,
+            head: `r${svnReview.headRevision}`,
+          }
+        : undefined,
+    );
   } finally {
     await rm(temporaryDirectory, { recursive: true, force: true });
   }
@@ -130,6 +173,7 @@ async function reviewRemoteRepository(
 function renderRemoteReviewHeader(options: {
   language: "en-US" | "zh-CN";
   repository: string;
+  repositoryKind: "git" | "svn";
   branch?: string;
   base: string;
   ruleTitle: string;
@@ -141,8 +185,11 @@ function renderRemoteReviewHeader(options: {
     return [
       "ATEVA Agent 代码评审",
       `  仓库：${repository}`,
-      `  分支：${options.branch ?? "远程默认分支"}`,
-      `  模式：Diff（${options.base} → HEAD）`,
+      `  类型：${options.repositoryKind === "svn" ? "SVN" : "Git"}`,
+      ...(options.repositoryKind === "git"
+        ? [`  分支：${options.branch ?? "远程默认分支"}`]
+        : []),
+      `  模式：Diff（${options.base} → ${options.repositoryKind === "svn" ? "最新路径修订" : "HEAD"}）`,
       `  规则：${options.ruleTitle}`,
       `  规则文件：${options.rulePath}`,
       `  输出目录：${options.outputDirectory}`,
@@ -152,8 +199,11 @@ function renderRemoteReviewHeader(options: {
   return [
     "ATEVA Agent code review",
     `  Repository: ${repository}`,
-    `  Branch: ${options.branch ?? "remote default"}`,
-    `  Mode: Diff (${options.base} -> HEAD)`,
+    `  Type: ${options.repositoryKind === "svn" ? "SVN" : "Git"}`,
+    ...(options.repositoryKind === "git"
+      ? [`  Branch: ${options.branch ?? "remote default"}`]
+      : []),
+    `  Mode: Diff (${options.base} -> ${options.repositoryKind === "svn" ? "latest path revision" : "HEAD"})`,
     `  Rule: ${options.ruleTitle}`,
     `  Rule file: ${options.rulePath}`,
     `  Output: ${options.outputDirectory}`,
@@ -162,7 +212,7 @@ function renderRemoteReviewHeader(options: {
 }
 
 function safeRepositoryDisplay(repository: string): string {
-  return repository.replace(/^(https?:\/\/)[^/@]+@/u, "$1***@");
+  return repository.replace(/^((?:https?|svn(?:\+ssh)?):\/\/)[^/@]+@/iu, "$1***@");
 }
 
 function resolveReviewRulesDirectory(context: ReviewCliContext): string {
@@ -315,6 +365,11 @@ async function planReview(
 async function executeReview(
   args: readonly string[],
   context: ReviewCliContext,
+  reportSource?: {
+    readonly repository: string;
+    readonly base: string;
+    readonly head: string;
+  },
 ): Promise<number> {
   const parsed = parseReviewRunArgs(args);
   const projectCwd = resolve(context.cwd, parsed.cwd ?? ".");
@@ -340,6 +395,7 @@ async function executeReview(
     ...(!parsed.json
       ? { onProgress: (event: ReviewProgressEvent) => context.stdout.write(renderReviewProgress(event, loaded.document.spec.report.language)) }
       : {}),
+    ...(reportSource ? { reportSource } : {}),
   });
 
   if (parsed.json) {
@@ -543,6 +599,7 @@ function parseInput(value: string, inputs: Record<string, string>): void {
 
 function parseRemoteReviewArgs(args: readonly string[]): {
   repository: string;
+  vcs?: "git" | "svn";
   specPath?: string;
   ruleName?: string;
   branch?: string;
@@ -555,6 +612,7 @@ function parseRemoteReviewArgs(args: readonly string[]): {
   inputs: Readonly<Record<string, string>>;
 } {
   let repository: string | undefined;
+  let vcs: "git" | "svn" | undefined;
   let specPath: string | undefined;
   let ruleName: string | undefined;
   let branch: string | undefined;
@@ -573,13 +631,19 @@ function parseRemoteReviewArgs(args: readonly string[]): {
     } else if (arg === "--json") {
       json = true;
     } else if (
-      ["--repo", "--spec", "--rule", "--branch", "--base", "--output-dir", "--provider", "--model", "--input"]
+      ["--repo", "--vcs", "--spec", "--rule", "--branch", "--base", "--output-dir", "--provider", "--model", "--input"]
         .includes(arg ?? "")
     ) {
       const value = args[index + 1];
       if (!value) throw new ReviewCliUsageError(`Option ${arg} requires a value.`);
       index += 1;
       if (arg === "--repo") repository = value;
+      else if (arg === "--vcs") {
+        if (value !== "git" && value !== "svn") {
+          throw new ReviewCliUsageError("Option --vcs must be 'git' or 'svn'.");
+        }
+        vcs = value;
+      }
       else if (arg === "--spec") specPath = value;
       else if (arg === "--rule") ruleName = value;
       else if (arg === "--branch") branch = value;
@@ -596,7 +660,7 @@ function parseRemoteReviewArgs(args: readonly string[]): {
     }
   }
 
-  if (!repository) throw new ReviewCliUsageError("Remote review requires --repo <git-url>.");
+  if (!repository) throw new ReviewCliUsageError("Remote review requires --repo <url>.");
   if (!specPath && !ruleName) {
     throw new ReviewCliUsageError(
       "Remote review requires --spec <spec.md>, --rule <name>, or --<rule-name>.",
@@ -614,6 +678,7 @@ function parseRemoteReviewArgs(args: readonly string[]): {
 
   return {
     repository,
+    ...(vcs ? { vcs } : {}),
     ...(specPath ? { specPath } : {}),
     ...(ruleName ? { ruleName } : {}),
     ...(branch ? { branch } : {}),
@@ -632,20 +697,21 @@ export function reviewHelpText(): string {
     "ATEVA Agent code review",
     "",
     "Usage:",
-    "  ateva-agent review --repo <git-url> --<rule-name> --branch <name> [options]",
-    "  ateva-agent review --repo <git-url> --spec <spec.md> [options]",
+    "  ateva-agent review --repo <git-or-svn-url> --<rule-name> [options]",
+    "  ateva-agent review --repo <git-or-svn-url> --spec <spec.md> [options]",
     "  ateva-agent review rules",
     "  ateva-agent review validate <spec.md> [--json]",
     "  ateva-agent review plan <spec.md> [--base <ref>] [--head <ref>] [--json]",
     "  ateva-agent review run <spec.md> [options]",
     "",
     "Remote review options:",
-    "  --repo <git-url>       GitLab repository URL",
+    "  --repo <url>           Git or SVN repository URL",
+    "  --vcs <git|svn>        Override automatic repository type detection",
     "  --<rule-name>          Use <review-rules-dir>/<rule-name>.md (for example --peps)",
     "  --rule <name>          Explicit form of --<rule-name>",
     "  --spec <spec.md>       Use a ReviewSpec at an explicit local path",
-    "  --branch <name>        Branch to fetch (defaults to the remote default)",
-    "  --base <ref>           Base ref (defaults to HEAD~1)",
+    "  --branch <name>        Git branch to fetch (defaults to the remote default)",
+    "  --base <ref>           Git base ref or SVN base revision",
     "",
     "Run options:",
     "  -C, --cwd <path>       Git working tree (defaults to current directory)",
@@ -660,6 +726,7 @@ export function reviewHelpText(): string {
     "",
     "Environment:",
     "  ATEVA_REVIEW_RULES_DIR Override the named Markdown rule directory",
+    "  ATEVA_SVN_COMMAND      SVN CLI executable path (optional)",
     "",
   ].join("\n");
 }

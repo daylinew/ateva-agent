@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import type { AgentProfile } from "../agents/types.js";
 import type { AtevaPromptResult, RunAgentOptions } from "../runtime/types.js";
 import { planReviewUnits } from "./planner.js";
+import { renderReviewHtml } from "./html-report.js";
 import {
   evaluateReviewGate,
   parseReviewCandidate,
@@ -53,6 +54,11 @@ export interface RunCodeReviewOptions {
   readonly model?: string;
   readonly apiKey?: string;
   readonly onProgress?: (event: ReviewProgressEvent) => void;
+  readonly reportSource?: {
+    readonly repository: string;
+    readonly base: string;
+    readonly head: string;
+  };
 }
 
 interface UnitExecution {
@@ -99,8 +105,8 @@ export async function runCodeReview(options: RunCodeReviewOptions): Promise<Revi
     units: units.length,
     files: source.changedFiles.length,
     paths: source.changedFiles,
-    base: source.base,
-    head: source.head,
+    base: options.reportSource?.base ?? source.base,
+    head: options.reportSource?.head ?? source.head,
   });
 
   const reviewerProfile = createIsolatedAgentProfile(options.reviewerProfile, "reviewer");
@@ -177,9 +183,9 @@ export async function runCodeReview(options: RunCodeReviewOptions): Promise<Revi
       finishedAt: new Date().toISOString(),
     },
     source: {
-      repository: source.repository,
-      base: source.base,
-      head: source.head,
+      repository: options.reportSource?.repository ?? source.repository,
+      base: options.reportSource?.base ?? source.base,
+      head: options.reportSource?.head ?? source.head,
       changedFiles: source.changedFiles,
       deletedFiles: source.deletedFiles,
     },
@@ -200,6 +206,7 @@ export async function runCodeReview(options: RunCodeReviewOptions): Promise<Revi
   const artifacts: {
     json?: string;
     markdown?: string;
+    html?: string;
     gitlabCodeQuality?: string;
     coverage?: string;
   } = {};
@@ -220,6 +227,18 @@ export async function runCodeReview(options: RunCodeReviewOptions): Promise<Revi
           ...(spec.report.findingTemplate
             ? { findingTemplate: spec.report.findingTemplate }
             : {}),
+          ...(spec.report.noFindingsText
+            ? { noFindingsText: spec.report.noFindingsText }
+            : {}),
+        }),
+        "utf8",
+      );
+    } else if (format === "html") {
+      artifacts.html = join(outputDir, "review-report.html");
+      await writeFile(
+        artifacts.html,
+        renderReviewHtml(report, {
+          language: spec.report.language,
           ...(spec.report.noFindingsText
             ? { noFindingsText: spec.report.noFindingsText }
             : {}),

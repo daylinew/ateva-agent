@@ -1,0 +1,29 @@
+{
+  "platform": "win32",
+  "architecture": "x64",
+  "tools": {
+    "ripgrep": {
+      "file": "rg.exe",
+      "version": "15.2.0",
+      "source": "https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-x86_64-pc-windows-msvc.zip",
+      "archiveSha256": "71b2fef860abe467217a538ff31de02f5258807c0129f771846f87bd029aafc5",
+      "sha256": "14231169855ec5205cf5a1b6f1db358ff4aed4247c86b69ce8aae647c77f6680",
+      "licenses": [
+        "licenses/ripgrep/COPYING",
+        "licenses/ripgrep/LICENSE-MIT",
+        "licenses/ripgrep/UNLICENSE"
+      ]
+    },
+    "fd": {
+      "file": "fd.exe",
+      "version": "10.4.2",
+      "source": "https://github.com/sharkdp/fd/releases/download/v10.4.2/fd-v10.4.2-x86_64-pc-windows-msvc.zip",
+      "archiveSha256": "b2816e506390a89941c63c9187d58a3cc10e9a55f2ef0685f9ea0eccaf7c98c8",
+      "sha256": "4c9d082ee20f0d9e44881ac4e92adf765efc314d82103c53d7f576bd78dc5761",
+      "licenses": [
+        "licenses/fd/LICENSE-MIT",
+        "licenses/fd/LICENSE-APACHE"
+      ]
+    }
+  }
+}

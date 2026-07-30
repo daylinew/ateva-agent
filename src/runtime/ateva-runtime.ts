@@ -21,6 +21,7 @@ import { LspClientManager } from "../lsp/manager.js";
 import { createLspTool } from "../lsp/tool.js";
 import { SessionService } from "../session/service.js";
 import { createAutomaticCodeVerificationExtension } from "./automatic-code-verification.js";
+import { activateBundledWindowsTools } from "./bundled-tools.js";
 import type { AtevaSessionEvent, AtevaSessionEventListener } from "./events.js";
 import { formatControlledProjectRules, loadControlledProjectRules, type LoadedProjectRule } from "./context-policy.js";
 import { createAtevaResourcePolicy } from "./resource-policy.js";
@@ -62,6 +63,7 @@ export class AtevaRuntimeFactory {
   }
 
   async createSession(options: CreateAtevaSessionOptions): Promise<AtevaSessionHandle> {
+    activateBundledWindowsTools();
     await this.#configStore.ensureDirectories();
     const config = await this.#configStore.load();
     const paths = this.#configStore.paths;

@@ -262,9 +262,9 @@ Get-Content .\task.md | ateva-agent run
 ateva-agent run --json "只读分析诊断模块"
 ```
 
-### 4. 对 GitLab 远程仓库执行代码评审
+### 4. 对 Git 或 SVN 远程仓库执行代码评审
 
-ATEVA Agent 只负责代码评审，不创建或管理 CI Pipeline、Runner、Webhook 或合并策略。它既可以由工程师直接运行，也可以作为普通命令被 GitLab Runner、Jenkins 等外部系统调用。
+ATEVA Agent 只负责代码评审，不创建或管理 CI Pipeline、Runner、Webhook 或合并策略。它既可以由工程师直接运行，也可以作为普通命令被 GitLab Runner、Jenkins 等外部系统调用。远程仓库支持 Git 和 SVN。
 
 工程师只需在 Markdown 中写评审范围、检查重点和报告要求，不需要填写 `apiVersion`、并发数、分片大小或 Gate 等技术字段。ATEVA Agent 会采用产品默认值并把整份规则交给评审 Agent 执行；YAML frontmatter 仅作为高级可选配置保留。
 
@@ -274,17 +274,25 @@ ATEVA Agent 只负责代码评审，不创建或管理 CI Pipeline、Runner、We
 ateva-agent review rules
 ```
 
-默认规则目录是 `<ATEVA_AGENT_HOME>\review-rules`；Windows 默认位置为 `%LOCALAPPDATA%\ATEVA Agent\review-rules`。例如放入 `peps.md` 后，可以直接运行：
+默认规则目录是 `<ATEVA_AGENT_HOME>\review-rules`；Windows 默认位置为 `%LOCALAPPDATA%\ATEVA Agent\review-rules`。例如放入 `peps.md` 后，可以评审 Git：
 
 ```powershell
 ateva-agent review --repo https://git.example.com/team/ecu-app.git --peps --branch release/2026.07
 ```
 
-`--peps` 会解析为规则目录中的 `peps.md`。也可以使用显式形式 `--rule peps`，或通过 `--spec D:\rules\peps.md` 临时选择任意规则文件。设置 `ATEVA_REVIEW_RULES_DIR` 可以覆盖统一规则目录。
+SVN URL 会自动识别；把 SVN 专用规则保存为 `peps-svn.md` 后，可直接执行：
 
-用户不需要提前克隆或拉取仓库。CLI 会使用本机已经配置的 GitLab HTTPS 凭据或 SSH Key，在临时目录中浅层获取所选分支的必要版本，默认评审 `HEAD~1..HEAD`，完成后清理临时目录。代码评审仍然需要获取受限的 diff 和必要源码上下文；“不需要拉代码”指不需要用户手工维护本地工作副本。
+```powershell
+ateva-agent review --repo "https://192.168.8.127:8443/svn/BCM_Geely_SS21_ZCUD_CYT4BF_SW/trunk/M7_Dual/SS21_ZCUD_CYT4BF/Appl/Source" --peps-svn --output-dir "D:\Developer\workspace\ateva-codereview\report"
+```
 
-报告默认写入命令执行目录的 `.ateva-review`。需要指定基线时追加 `--base <ref>`；需要在 Runner 中禁用交互输入时追加 `--ci`。Runner 仍然只是执行同一条 `ateva-agent review` 命令，CI 生命周期不属于 ATEVA Agent。
+`--peps` 和 `--peps-svn` 分别解析为规则目录中的 `peps.md` 和 `peps-svn.md`。也可以使用显式形式 `--rule peps-svn`，或通过 `--spec D:\rules\peps-svn.md` 临时选择任意规则文件。设置 `ATEVA_REVIEW_RULES_DIR` 可以覆盖统一规则目录。
+
+Git 默认评审 `HEAD~1..HEAD`。SVN 默认比较所选路径最近两次有效修订，并在报告中保留 `r<base> → r<head>`；需要固定 SVN 基线时使用 `--base r12345`。对于不能自动识别的 SVN HTTP(S) 地址，追加 `--vcs svn`。SVN 的 trunk、branch 或 tag 应直接写入 URL，不使用 `--branch`。
+
+用户不需要提前维护工作副本。CLI 会在隔离临时目录中获取两个版本、生成受限 diff、完成评审后清理临时目录。SVN 外部引用默认不拉取。SVN CLI 使用本机凭据与证书缓存；Windows 会自动查找 PATH 和 TortoiseSVN 常见安装路径，也可通过 `ATEVA_SVN_COMMAND` 指定 `svn.exe`。首次连接内网 SVN 时，可先运行一次 `svn info <url>` 完成凭据和证书配置。
+
+报告默认写入命令执行目录的 `.ateva-review`；`--output-dir` 支持绝对路径。纯 Markdown 规则明确要求 HTML 报告时，还会生成自包含的 `review-report.html`。需要在 Runner 中禁用交互输入时追加 `--ci`。Runner 仍然只是执行同一条 `ateva-agent review` 命令，CI 生命周期不属于 ATEVA Agent。
 
 需要调试规则或预览本地 Git 工作树的评审范围时，仍可使用底层命令：
 

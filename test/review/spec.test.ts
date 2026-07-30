@@ -46,6 +46,48 @@ describe("ReviewSpec", () => {
     expect(loaded.body).toContain("检查正确性和安全问题");
   });
 
+  it("accepts lightweight name and description frontmatter as a Markdown rule", () => {
+    const loaded = parseReviewSpec(
+      [
+        "---",
+        "name: peps-svn",
+        "description: 从 SVN 获取源码并执行 PEPS 代码评审。",
+        "---",
+        "# SVN CDD PEPS Review",
+        "",
+        "检查本次变更并生成 HTML 报告。",
+      ].join("\n"),
+      "peps-svn.md",
+    );
+
+    expect(loaded.document.metadata).toEqual({
+      name: "peps-svn",
+      title: "SVN CDD PEPS Review",
+    });
+    expect(loaded.document.spec.report).toMatchObject({
+      language: "zh-CN",
+      outputs: ["json", "markdown", "html", "coverage"],
+    });
+    expect(loaded.body).toContain("从 SVN 获取源码并执行 PEPS 代码评审。");
+    expect(loaded.body).toContain("检查本次变更并生成 HTML 报告。");
+  });
+
+  it("enables HTML when a plain Markdown rule explicitly requests an HTML report", () => {
+    const loaded = parseReviewSpec(
+      "# 基础代码评审\n\n使用简体中文，需要 Markdown 和美观的 HTML 报告。",
+      "basic.md",
+    );
+    expect(loaded.document.spec.report.outputs).toEqual([
+      "json",
+      "markdown",
+      "html",
+      "coverage",
+    ]);
+
+    const withoutHtml = parseReviewSpec("# 基础代码评审\n\n不需要生成 HTML 报告。", "basic.md");
+    expect(withoutHtml.document.spec.report.outputs).toEqual(["json", "markdown", "coverage"]);
+  });
+
   it("parses Markdown frontmatter, resolves CI inputs, and renders requirements", async () => {
     const loaded = parseReviewSpec(reviewSpec, "review.md");
     const inputs = await resolveReviewInputs({

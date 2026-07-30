@@ -43,6 +43,23 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Windows x64 搜索工具
+
+ATEVA Agent 的 Windows x64 发行物内置以下官方预编译可执行文件，以支持离线使用内置 `grep` 与 `find` 工具：
+
+- ripgrep 15.2.0 (`rg.exe`)
+  - Project: https://github.com/BurntSushi/ripgrep
+  - Binary source: https://github.com/BurntSushi/ripgrep/releases/tag/15.2.0
+  - License: MIT OR Unlicense
+  - Original license files: `vendor/tools/win32-x64/licenses/ripgrep`
+- fd 10.4.2 (`fd.exe`)
+  - Project: https://github.com/sharkdp/fd
+  - Binary source: https://github.com/sharkdp/fd/releases/tag/v10.4.2
+  - License: MIT OR Apache-2.0
+  - Original license files: `vendor/tools/win32-x64/licenses/fd`
+
+具体下载地址、发行归档 SHA-256 和可执行文件 SHA-256 记录在 `vendor/tools/win32-x64/manifest.json`。这些二进制文件未被 ATEVA 修改。
+
 ## Hypa command-output reducers
 
 - Upstream project: Hypa

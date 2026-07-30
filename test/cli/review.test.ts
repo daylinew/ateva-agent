@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -172,6 +172,10 @@ describe("review CLI", () => {
     expect(execution.stdout.text).toContain("检查项：general-correctness");
     expect(execution.stdout.text).toContain("ATEVA 评审 PASS");
     expect(execution.stdout.text).toContain(join(fixture.root, "remote-artifacts", "review-report.md"));
+    const htmlPath = join(fixture.root, "remote-artifacts", "review-report.html");
+    expect(execution.stdout.text).toContain(htmlPath);
+    expect(await readFile(htmlPath, "utf8")).toContain("ATEVA Agent 代码评审报告");
+    expect(await readFile(htmlPath, "utf8")).toContain("<h2>问题清单 · 0</h2>");
     expect(execution.stderr.text).toBe("");
   });
 
@@ -278,7 +282,7 @@ async function git(cwd: string, args: readonly string[]): Promise<string> {
 
 const plainChineseRule = `# 基础代码评审
 
-检查正确性、安全性和兼容性，使用简体中文输出报告。
+检查正确性、安全性和兼容性，使用简体中文输出 Markdown 和美观的 HTML 报告。
 `;
 
 const validSpec = `---

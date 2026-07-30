@@ -2,7 +2,7 @@
 
 ATEVA Agent is a CI-agnostic code-review engine. It consumes a trusted Markdown `ReviewSpec` and a bounded Git diff; it does not create or manage pipelines, runners, webhooks, merge policies, or repository hosting. Engineers can invoke it directly, and external CI systems can run the same command.
 
-For a GitLab remote repository, the CLI fetches the selected branch into an isolated temporary checkout, reviews the requested revisions, writes the artifacts to the caller's output directory, and removes the checkout. The caller does not need to maintain a local working copy, but ATEVA Agent must still obtain the bounded diff and source context required for evidence-based review.
+For a remote Git or SVN repository, the CLI fetches the selected revisions into an isolated temporary checkout, reviews a bounded diff, writes artifacts to the caller's output directory, and removes the checkout. SVN revisions are converted to two local Git snapshots so the same review, verification, coverage, and gate implementation is reused.
 
 The review pipeline is:
 
@@ -21,12 +21,22 @@ Repository `AGENTS.md`, Skills, prompt templates, executable extensions, context
 ateva-agent review rules
 ateva-agent review --repo <gitlab-url> --<rule-name> --branch <branch>
 ateva-agent review --repo <gitlab-url> --spec <spec.md> --branch <branch>
+ateva-agent review --repo <svn-url> --<rule-name>
+ateva-agent review --repo <svn-url> --spec <spec.md> --base r12345
 ateva-agent review validate <spec.md>
 ateva-agent review plan <spec.md> --base <commit> --head <commit>
 ateva-agent review run <spec.md> --base <commit> --head <commit>
 ```
 
 Named flags such as `--peps` resolve to `<ATEVA_AGENT_HOME>/review-rules/peps.md`. `ATEVA_REVIEW_RULES_DIR` overrides that directory. `--ci` is only a non-interactive execution switch for callers such as runners; it does not make ATEVA Agent a CI orchestrator.
+
+### SVN repositories
+
+HTTP(S) URLs containing an `/svn/` path segment, `svn://` URLs, and `svn+ssh://` URLs are detected automatically. Use `--vcs svn` for other layouts. The SVN URL must identify the trunk, branch, tag, or subdirectory to review; `--branch` is Git-only.
+
+By default the CLI uses `svn log --limit 2` for the selected path and compares those two path-relevant revisions. `--base 12345` and `--base r12345` select an explicit older revision while the newest path revision remains the head. The report records the original sanitized SVN URL and SVN revision labels instead of temporary Git commit IDs.
+
+The CLI requires an SVN command-line client. On Windows it searches the normal PATH plus common TortoiseSVN, SlikSVN, and VisualSVN Server locations. `ATEVA_SVN_COMMAND` can point to a specific executable. Authentication and certificate trust use the user's SVN configuration cache; configure first-time access with `svn info <url>`. Externals are ignored, and the temporary SVN working copy is removed after the review.
 
 `review plan` performs only local Git analysis and prints the exact files, semantic units, hunk coverage IDs, and deferred binary surfaces; it never initializes a model. Use it before `review run` to inspect and validate the exact review scope.
 
@@ -82,7 +92,7 @@ spec:
     title: 项目代码评审报告
     language: zh-CN
     contentGuidance: 使用简体中文，保留代码符号、文件路径和必要英文缩写。
-    outputs: [json, markdown, gitlab-code-quality, coverage]
+    outputs: [json, markdown, html, gitlab-code-quality, coverage]
     markdownSections: [summary, findings, coverage, verification, limitations, provenance]
     markdownTemplate: |
       # {{title}}
@@ -105,7 +115,7 @@ spec:
 
 Top-level placeholders include `title`, `gate`, `gateVerdict`, `summary`, `findings`, `findingsCount`, `coverage`, coverage counts, `checkedAreas`, `verification`, `limitations`, `provenance`, source revisions, model metadata and timestamps. Finding placeholders include `id`, `severity`, `title`, `category`, `location`, `path`, revision side, line range, confidence, evidence, impact and recommendation. `review validate` rejects unknown or malformed placeholders.
 
-When no custom template is supplied, `markdownSections` selects and orders the built-in localized sections. The canonical JSON finding schema, GitLab Code Quality format and local gate remain fixed even when the human-readable Markdown presentation changes.
+When no custom template is supplied, `markdownSections` selects and orders the built-in localized sections. HTML is rendered from the validated structured report with built-in escaping and a self-contained style. The canonical JSON finding schema, GitLab Code Quality format and local gate remain fixed even when human-readable presentation changes.
 
 ## Artifacts and exit status
 
@@ -113,6 +123,7 @@ The default output directory is `.ateva-review` and can contain:
 
 - `review-report.json`: canonical schema v2 report, confirmed findings, verification counts, and gate.
 - `review-report.md`: human-readable report.
+- `review-report.html`: self-contained human-readable HTML report when `html` is requested.
 - `gl-code-quality-report.json`: GitLab Code Quality annotations.
 - `coverage.json`: reviewed, failed, and deferred files, semantic units, and hunk coverage IDs.
 

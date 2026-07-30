@@ -37,7 +37,7 @@ export const reviewRelationshipDefinitionSchema = z.object({
   groupByModule: z.boolean().default(true),
 }).strict();
 
-const reviewOutputSchema = z.enum(["json", "markdown", "gitlab-code-quality", "coverage"]);
+const reviewOutputSchema = z.enum(["json", "markdown", "html", "gitlab-code-quality", "coverage"]);
 export type ReviewOutputFormat = z.infer<typeof reviewOutputSchema>;
 
 export const reviewMarkdownSectionSchema = z.enum([
@@ -407,6 +407,7 @@ export interface ReviewInputProvider {
 export interface ReviewArtifactPaths {
   readonly json?: string;
   readonly markdown?: string;
+  readonly html?: string;
   readonly gitlabCodeQuality?: string;
   readonly coverage?: string;
 }

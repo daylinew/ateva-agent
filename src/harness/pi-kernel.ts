@@ -37,6 +37,7 @@ import { createContainerBashOperations } from "../sandbox/container.js";
 import { SessionService } from "../session/service.js";
 import { LspClientManager } from "../lsp/manager.js";
 import { createLspTool } from "../lsp/tool.js";
+import { activateBundledWindowsTools } from "../runtime/bundled-tools.js";
 import { formatControlledProjectRules, loadControlledProjectRules } from "../runtime/context-policy.js";
 import { createAtevaContextTools, mapContextToolNames } from "../runtime/context-tools.js";
 import { McpProxyManager } from "../runtime/mcp-proxy.js";
@@ -69,6 +70,7 @@ export async function runWithPiHarness(
   options: RunAgentOptions,
   configStore = new ConfigStore(),
 ): Promise<AtevaPromptResult> {
+  activateBundledWindowsTools();
   await configStore.ensureDirectories();
   const config = await configStore.load();
   const paths = configStore.paths;
